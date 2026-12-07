@@ -8,7 +8,7 @@
 flowchart LR
     A[商品写真<br/>PNG / JPEG / WebP など] --> B[背景除去<br/>ONNX モデル]
     B --> C[透明余白を<br/>輪郭までトリミング]
-    C --> D[可逆で保存<br/>PNG / WebP / JPEG XL]
+    C --> D[可逆で保存<br/>PNG / WebP / JPEG XL / AVIF]
 ```
 
 ## 特徴
@@ -18,9 +18,9 @@ flowchart LR
 - **複数ファイルを一括処理** ― 1件ごとに進み具合と結果を表示し、
   途中で中止もできます
 - **出力は可逆が既定、「容量優先」も選択可** ― PNG / WebP /
-  JPEG XL から選択。容量優先をオンにすると非可逆で大幅に小さく
-  なります（PNG は256色へ量子化、WebP は画質90、
-  JPEG XL は distance 1.0）
+  JPEG XL / AVIF から選択。容量優先をオンにすると非可逆で大幅に
+  小さくなります（PNG は256色へ量子化、WebP は画質90、
+  JPEG XL は distance 1.0、AVIF は画質90）
 - **背景除去は rembg と同一方式** ― 同じ ONNX モデルを使い、前処理
   （リサイズ → 画像の最大値で正規化 → チャンネルごとの標準化）も
   rembg の実装に合わせてあります（本体の出力と一致することを
@@ -54,7 +54,7 @@ flowchart LR
 
 | 入力 | PNG / JPEG / WebP / BMP / GIF / TIFF / ICO / AVIF / HEIC / JPEG XL など（デコードは SkiaSharp に依存します。環境によって読めない形式は、そのファイルだけエラーとして表示されます） |
 |---|---|
-| 出力 | PNG、WebP、JPEG XL（要 jxl.dll）。既定は可逆、「容量優先」オンで非可逆 |
+| 出力 | PNG、WebP、JPEG XL（要 jxl.dll）、AVIF（要 avifenc.exe）。既定は可逆、「容量優先」オンで非可逆 |
 
 ## 背景除去モデル
 
@@ -105,6 +105,18 @@ DLL が無い場合は JPEG XL だけがエラーになり、PNG / WebP は
 
 - libjxl: https://github.com/libjxl/libjxl/releases
 
+## AVIF を使う場合
+
+libavif 公式リリースの **Windows 版**パッケージ
+`windows-artifacts.zip` から `avifenc.exe` を取り出し、この
+アプリの exe と同じフォルダに置いてください（単体で動作し、
+依存 DLL はありません）。
+置いてあるかどうかは、アプリ下部の注記で確認できます。
+avifenc.exe が無い場合は AVIF だけがエラーになり、他の形式は
+そのまま使えます。
+
+- libavif: https://github.com/AOMediaCodec/libavif/releases
+
 ## ビルドと実行
 
 - Visual Studio 2022 と .NET 8 SDK で `ShowcaseImageFinisher.sln`
@@ -118,6 +130,7 @@ DLL が無い場合は JPEG XL だけがエラーになり、PNG / WebP は
 - [SkiaSharp](https://github.com/mono/SkiaSharp) ― 画像の入出力と加工
 - [libjxl](https://github.com/libjxl/libjxl) ― JPEG XL 出力（任意、DLL を別途配置）
 - [libimagequant](https://github.com/ImageOptim/libimagequant) ― PNG の量子化（任意、DLL を別途配置）
+- [libavif](https://github.com/AOMediaCodec/libavif) ― AVIF 出力（任意、avifenc.exe を別途配置）
 
 ---
 
@@ -127,5 +140,6 @@ A Windows (WPF) batch tool that finishes product photos for collection
 catalogs and showcases: background removal with the same ONNX models
 and preprocessing as rembg (verified to match rembg's output), tight
 trimming of transparent margins (cleaning near-zero alpha noise first),
-and lossless export to PNG, WebP, or JPEG XL (via libjxl, DLL not
-bundled). Drag & drop or click to add files, process many at once.
+and lossless export to PNG, WebP, JPEG XL (via libjxl, DLL not
+bundled), or AVIF (via the official avifenc.exe, not bundled).
+Drag & drop or click to add files, process many at once.

@@ -61,6 +61,8 @@ public partial class MainWindow : Window
             "（libjxl 公式リリースの x64 版から、jxl.dll / jxl_threads.dll / jxl_cms.dll / brotli 系 DLL を exe と同じフォルダに置くと使えます。PNG / WebP はそのまま使えます）";
         LiqNote.Text = "PNG容量優先: " + ImageQuantizer.Diagnose() +
             "（libimagequant.dll を exe と同じフォルダに置くと高品質な量子化になり、無い場合は内蔵量子化で処理します）";
+        AvifNote.Text = "AVIF: " + AvifEncoder.Diagnose() +
+            "（libavif 公式リリースの avifenc.exe を exe と同じフォルダに置くと使えます）";
         ApplySettings();
         Closing += (_, _) => SaveSettings();
         UpdateCount();
@@ -574,6 +576,7 @@ public partial class MainWindow : Window
         {
             "Webp" => OutputFormat.Webp,
             "JpegXl" => OutputFormat.JpegXl,
+            "Avif" => OutputFormat.Avif,
             _ => OutputFormat.Png,
         };
 

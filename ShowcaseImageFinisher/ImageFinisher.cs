@@ -4,7 +4,7 @@ using SkiaSharp;
 
 namespace ShowcaseImageFinisher;
 
-public enum OutputFormat { Png, Webp, JpegXl }
+public enum OutputFormat { Png, Webp, JpegXl, Avif }
 
 public static class OutputFormatInfo
 {
@@ -13,6 +13,7 @@ public static class OutputFormatInfo
         OutputFormat.Png => ".png",
         OutputFormat.Webp => ".webp",
         OutputFormat.JpegXl => ".jxl",
+        OutputFormat.Avif => ".avif",
         _ => ".png",
     };
 }
@@ -33,7 +34,8 @@ public sealed record FinishOptions
 
     /// <summary>Size-first (lossy) encoding instead of lossless:
     /// PNG is quantized to a 256-color palette,
-    /// WebP uses lossy quality 90, JPEG XL uses distance 1.0.</summary>
+    /// WebP uses lossy quality 90, JPEG XL uses distance 1.0,
+    /// AVIF uses quality 90 for color and alpha.</summary>
     public bool SizePriority { get; init; }
 
     public static readonly FinishOptions Default = new();
@@ -41,8 +43,8 @@ public sealed record FinishOptions
 
 /// <summary>
 /// Decode (many formats via SkiaSharp), compose the cutout, trim the
-/// transparent margins, and encode (PNG / WebP / JPEG XL, losslessly
-/// by default or size-first in SizePriority mode).
+/// transparent margins, and encode (PNG / WebP / JPEG XL / AVIF,
+/// losslessly by default or size-first in SizePriority mode).
 /// The trim matches the trim-transparent-pixels tool: pixels with
 /// alpha &lt;= threshold (default 8) count as transparent, which removes
 /// the near-zero alpha noise background removal leaves behind.
@@ -258,6 +260,8 @@ public static class ImageFinisher
         }
         if (format == OutputFormat.JpegXl)
             return JxlEncoder.EncodeRgba(rgba, w, h, lossless: !sizePriority);
+        if (format == OutputFormat.Avif)
+            return AvifEncoder.EncodeRgba(rgba, w, h, lossless: !sizePriority);
 
         using var bmp = new SKBitmap();
         unsafe
