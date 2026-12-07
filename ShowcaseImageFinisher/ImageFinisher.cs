@@ -47,6 +47,10 @@ public sealed record FinishOptions
     public int AspectW { get; init; }
     public int AspectH { get; init; }
 
+    /// <summary>Mirror the finished image horizontally, applied last
+    /// (after trimming, padding and the aspect expansion).</summary>
+    public bool FlipHorizontal { get; init; }
+
     /// <summary>Size-first (lossy) encoding instead of lossless:
     /// PNG is quantized to a 256-color palette,
     /// WebP uses lossy quality 90, JPEG XL uses distance 1.0,
@@ -169,19 +173,40 @@ public static class ImageFinisher
             maxY = minY + targetH - 1;
         }
         var (nw, nh) = (maxX - minX + 1, maxY - minY + 1);
-        if (nw == w && nh == h && minX == 0 && minY == 0) return (a, w, h);
-        var cropped = new byte[nw * nh * 4];
-        for (var y = 0; y < nh; y++)
+        byte[] result;
+        if (nw == w && nh == h && minX == 0 && minY == 0)
         {
-            var sy = minY + y;
-            if (sy < 0 || sy >= h) continue; // transparent extension
-            var sxFrom = Math.Max(0, minX);
-            var sxTo = Math.Min(w - 1, maxX);
-            if (sxTo < sxFrom) continue;
-            Buffer.BlockCopy(a, (sy * w + sxFrom) * 4, cropped,
-                (y * nw + (sxFrom - minX)) * 4, (sxTo - sxFrom + 1) * 4);
+            result = a;
         }
-        return (cropped, nw, nh);
+        else
+        {
+            result = new byte[nw * nh * 4];
+            for (var y = 0; y < nh; y++)
+            {
+                var sy = minY + y;
+                if (sy < 0 || sy >= h) continue; // transparent extension
+                var sxFrom = Math.Max(0, minX);
+                var sxTo = Math.Min(w - 1, maxX);
+                if (sxTo < sxFrom) continue;
+                Buffer.BlockCopy(a, (sy * w + sxFrom) * 4, result,
+                    (y * nw + (sxFrom - minX)) * 4, (sxTo - sxFrom + 1) * 4);
+            }
+        }
+        if (options.FlipHorizontal) FlipRows(result, nw, nh);
+        return (result, nw, nh);
+    }
+
+    /// <summary>Mirrors an RGBA buffer horizontally, in place.</summary>
+    private static void FlipRows(byte[] rgba, int w, int h)
+    {
+        var row = new byte[w * 4];
+        for (var y = 0; y < h; y++)
+        {
+            var off = y * w * 4;
+            for (var x = 0; x < w; x++)
+                Buffer.BlockCopy(rgba, off + x * 4, row, (w - 1 - x) * 4, 4);
+            Buffer.BlockCopy(row, 0, rgba, off, w * 4);
+        }
     }
 
     private static readonly (int Dx, int Dy)[] Neighbors = { (-1, 0), (1, 0), (0, -1), (0, 1) };

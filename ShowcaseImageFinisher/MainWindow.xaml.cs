@@ -135,6 +135,7 @@ public partial class MainWindow : Window
         OverwriteCheck.IsChecked = _settings.Overwrite;
         DefringeCheck.IsChecked = _settings.Defringe;
         LargestCheck.IsChecked = _settings.LargestSubjectOnly;
+        FlipCheck.IsChecked = _settings.FlipHorizontal;
         PaddingTopBox.Text = (_settings.PaddingTop ?? _settings.Padding).ToString();
         PaddingBottomBox.Text = (_settings.PaddingBottom ?? _settings.Padding).ToString();
         PaddingLeftBox.Text = (_settings.PaddingLeft ?? _settings.Padding).ToString();
@@ -162,6 +163,7 @@ public partial class MainWindow : Window
         _settings.Overwrite = OverwriteCheck.IsChecked == true;
         _settings.Defringe = DefringeCheck.IsChecked == true;
         _settings.LargestSubjectOnly = LargestCheck.IsChecked == true;
+        _settings.FlipHorizontal = FlipCheck.IsChecked == true;
         _settings.PaddingTop = ParsePadding(PaddingTopBox);
         _settings.PaddingBottom = ParsePadding(PaddingBottomBox);
         _settings.PaddingLeft = ParsePadding(PaddingLeftBox);
@@ -612,6 +614,7 @@ public partial class MainWindow : Window
             PaddingRight = ParsePadding(PaddingRightBox),
             AspectW = AspectPart(0),
             AspectH = AspectPart(1),
+            FlipHorizontal = FlipCheck.IsChecked == true,
             SizePriority = SizePriorityCheck.IsChecked == true,
         };
 
