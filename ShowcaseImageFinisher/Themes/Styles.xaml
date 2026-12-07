@@ -210,15 +210,97 @@
             </Setter>
         </Style>
 
-        <!-- Context menus and tooltips use the default (light) template;
-             without these, the app-wide implicit TextBlock foreground
-             (light, for the dark theme) lands on the light menu surface
-             and the text washes out. Color them from the palette. -->
+        <!-- Menu items select their template through role keys, and the
+             theme values behind those keys override a plain Template
+             setter in the MenuItem style below: the color and padding
+             setters applied, the template did not, and the system
+             template drew its light icon gutter over the header text.
+             Register the flat template under the submenu role keys (the
+             roles context-menu items take) so the items use it. -->
+        <ControlTemplate x:Key="{x:Static MenuItem.SubmenuItemTemplateKey}"
+                         TargetType="MenuItem">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                    Padding="{TemplateBinding Padding}"
+                    SnapsToDevicePixels="True">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               Foreground="{TemplateBinding Foreground}"
+                               Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}"/>
+                    <TextBlock x:Name="GestureText" Grid.Column="1" Margin="28,0,0,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource SubTextBrush}"
+                               Text="{TemplateBinding InputGestureText}"/>
+                </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}"/>
+                    <Setter TargetName="GestureText" Property="Foreground" Value="{DynamicResource DisabledTextBrush}"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+        <ControlTemplate x:Key="{x:Static MenuItem.SubmenuHeaderTemplateKey}"
+                         TargetType="MenuItem">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                    Padding="{TemplateBinding Padding}"
+                    SnapsToDevicePixels="True">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               Foreground="{TemplateBinding Foreground}"
+                               Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}"/>
+                    <TextBlock x:Name="GestureText" Grid.Column="1" Margin="28,0,0,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource SubTextBrush}"
+                               Text="{TemplateBinding InputGestureText}"/>
+                </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}"/>
+                    <Setter TargetName="GestureText" Property="Foreground" Value="{DynamicResource DisabledTextBrush}"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <!-- The menu surface itself also gets a full template (frame
+             plus item host only), so no part of the system menu chrome
+             can render inside it. Colors come from the palette. -->
         <Style TargetType="ContextMenu">
             <Setter Property="Background" Value="{DynamicResource PanelBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="Padding" Value="2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ScrollViewer CanContentScroll="True"
+                                          VerticalScrollBarVisibility="Auto">
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"
+                                                SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                            </ScrollViewer>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style TargetType="MenuItem">
