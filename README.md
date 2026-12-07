@@ -54,7 +54,7 @@ flowchart LR
 
 ## 対応形式
 
-| 入力 | PNG / JPEG / WebP / BMP / GIF / TIFF / ICO / AVIF / HEIC / JPEG XL など（デコードは SkiaSharp に依存します。環境によって読めない形式は、そのファイルだけエラーとして表示されます） |
+| 入力 | PNG / JPEG / WebP / BMP / GIF / TIFF / ICO（デコードは SkiaSharp に依存します。AVIF / HEIC / JPEG XL は入力に対応していません。読めないファイルは、そのファイルだけエラーとして表示されます） |
 |---|---|
 | 出力 | PNG、WebP、JPEG XL（要 jxl.dll）、AVIF（要 avifenc.exe）。既定は可逆、「容量優先」オンで非可逆 |
 

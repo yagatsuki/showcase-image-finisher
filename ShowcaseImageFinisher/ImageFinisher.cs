@@ -73,12 +73,25 @@ public static class ImageFinisher
     /// <summary>Decodes image bytes to unpremultiplied RGBA (w*h*4).</summary>
     public static (byte[] Rgba, int W, int H) DecodeRgba(byte[] bytes)
     {
-        using var decoded = SKBitmap.Decode(bytes)
+        // SKBitmap.Decode(byte[]) throws ArgumentNullException when no
+        // codec exists for the data (the shipped SkiaSharp build has no
+        // AVIF / HEIC / JPEG XL decoder). Turn that into the guidance
+        // message so unsupported input reads as unsupported.
+        SKBitmap? decoded;
+        try
+        {
+            decoded = SKBitmap.Decode(bytes);
+        }
+        catch (ArgumentNullException)
+        {
+            decoded = null;
+        }
+        using var bmp = decoded
             ?? throw new InvalidDataException("対応していない画像形式、または壊れたファイルです");
-        var (w, h) = (decoded.Width, decoded.Height);
+        var (w, h) = (bmp.Width, bmp.Height);
         using var rgba = new SKBitmap(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Unpremul));
         using (var canvas = new SKCanvas(rgba))
-            canvas.DrawBitmap(decoded, 0, 0);
+            canvas.DrawBitmap(bmp, 0, 0);
         var buf = new byte[w * h * 4];
         Marshal.Copy(rgba.GetPixels(), buf, 0, buf.Length);
         return (buf, w, h);
