@@ -174,8 +174,14 @@
                 <WrapPanel Margin="0,4,0,0">
                     <CheckBox x:Name="DefringeCheck" Content="輪郭のフリンジ除去" VerticalAlignment="Center"/>
                     <CheckBox x:Name="LargestCheck" Content="一番大きい被写体だけに合わせる" VerticalAlignment="Center" Margin="14,0,0,0"/>
-                    <TextBlock Text="余白(px):" VerticalAlignment="Center" Margin="14,0,0,0"/>
-                    <TextBox x:Name="PaddingBox" Text="0" Width="44" Margin="6,2" VerticalContentAlignment="Center"/>
+                    <TextBlock Text="余白(px) 上:" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                    <TextBox x:Name="PaddingTopBox" Text="0" Width="40" Margin="6,2" VerticalContentAlignment="Center"/>
+                    <TextBlock Text="下:" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    <TextBox x:Name="PaddingBottomBox" Text="0" Width="40" Margin="6,2" VerticalContentAlignment="Center"/>
+                    <TextBlock Text="左:" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    <TextBox x:Name="PaddingLeftBox" Text="0" Width="40" Margin="6,2" VerticalContentAlignment="Center"/>
+                    <TextBlock Text="右:" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    <TextBox x:Name="PaddingRightBox" Text="0" Width="40" Margin="6,2" VerticalContentAlignment="Center"/>
                     <CheckBox x:Name="SizePriorityCheck" Content="容量優先（非可逆）" VerticalAlignment="Center" Margin="14,0,0,0"/>
                 </WrapPanel>
                 <TextBlock Foreground="{DynamicResource SubTextBrush}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"

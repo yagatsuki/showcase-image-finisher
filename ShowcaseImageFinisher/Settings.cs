@@ -15,6 +15,12 @@ public sealed class AppSettings
     public bool Defringe { get; set; }
     public bool LargestSubjectOnly { get; set; }
     public int Padding { get; set; }
+    // Per-side margins; null (settings saved by older versions) falls
+    // back to Padding for that side.
+    public int? PaddingTop { get; set; }
+    public int? PaddingBottom { get; set; }
+    public int? PaddingLeft { get; set; }
+    public int? PaddingRight { get; set; }
     public bool SizePriority { get; set; }
     public string Theme { get; set; } = "Dark";
     public double ListFontSize { get; set; } = 12;

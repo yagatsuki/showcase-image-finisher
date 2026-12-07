@@ -29,8 +29,16 @@ public sealed record FinishOptions
     /// other objects (logos, badges) that survived removal.</summary>
     public bool LargestSubjectOnly { get; init; }
 
-    /// <summary>Transparent margin kept around the subject, in pixels.</summary>
+    /// <summary>Transparent margin kept around the subject, in pixels.
+    /// Used for every side that has no per-side value below.</summary>
     public int Padding { get; init; }
+
+    /// <summary>Per-side margins (top / bottom / left / right).
+    /// A null side falls back to <see cref="Padding"/>.</summary>
+    public int? PaddingTop { get; init; }
+    public int? PaddingBottom { get; init; }
+    public int? PaddingLeft { get; init; }
+    public int? PaddingRight { get; init; }
 
     /// <summary>Size-first (lossy) encoding instead of lossless:
     /// PNG is quantized to a 256-color palette,
@@ -127,12 +135,15 @@ public static class ImageFinisher
         if (maxX < 0) throw new InvalidDataException("背景除去の結果、画像全体が透明になりました");
         if (options.LargestSubjectOnly)
             (minX, minY, maxX, maxY) = LargestComponentBox(a, w, h, contentThreshold);
-        if (options.Padding > 0)
         {
-            minX = Math.Max(0, minX - options.Padding);
-            minY = Math.Max(0, minY - options.Padding);
-            maxX = Math.Min(w - 1, maxX + options.Padding);
-            maxY = Math.Min(h - 1, maxY + options.Padding);
+            var padL = options.PaddingLeft ?? options.Padding;
+            var padR = options.PaddingRight ?? options.Padding;
+            var padT = options.PaddingTop ?? options.Padding;
+            var padB = options.PaddingBottom ?? options.Padding;
+            if (padL > 0) minX = Math.Max(0, minX - padL);
+            if (padR > 0) maxX = Math.Min(w - 1, maxX + padR);
+            if (padT > 0) minY = Math.Max(0, minY - padT);
+            if (padB > 0) maxY = Math.Min(h - 1, maxY + padB);
         }
         var (nw, nh) = (maxX - minX + 1, maxY - minY + 1);
         if (nw == w && nh == h) return (a, w, h);

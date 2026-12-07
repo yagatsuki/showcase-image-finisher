@@ -132,7 +132,10 @@ public partial class MainWindow : Window
         OverwriteCheck.IsChecked = _settings.Overwrite;
         DefringeCheck.IsChecked = _settings.Defringe;
         LargestCheck.IsChecked = _settings.LargestSubjectOnly;
-        PaddingBox.Text = _settings.Padding.ToString();
+        PaddingTopBox.Text = (_settings.PaddingTop ?? _settings.Padding).ToString();
+        PaddingBottomBox.Text = (_settings.PaddingBottom ?? _settings.Padding).ToString();
+        PaddingLeftBox.Text = (_settings.PaddingLeft ?? _settings.Padding).ToString();
+        PaddingRightBox.Text = (_settings.PaddingRight ?? _settings.Padding).ToString();
         SizePriorityCheck.IsChecked = _settings.SizePriority;
         if (_settings.PreviewWidth is >= 120 and <= 1200)
             PreviewColumn.Width = new GridLength(_settings.PreviewWidth);
@@ -153,7 +156,11 @@ public partial class MainWindow : Window
         _settings.Overwrite = OverwriteCheck.IsChecked == true;
         _settings.Defringe = DefringeCheck.IsChecked == true;
         _settings.LargestSubjectOnly = LargestCheck.IsChecked == true;
-        _settings.Padding = ParsePadding();
+        _settings.PaddingTop = ParsePadding(PaddingTopBox);
+        _settings.PaddingBottom = ParsePadding(PaddingBottomBox);
+        _settings.PaddingLeft = ParsePadding(PaddingLeftBox);
+        _settings.PaddingRight = ParsePadding(PaddingRightBox);
+        _settings.Padding = _settings.PaddingTop.Value;
         _settings.SizePriority = SizePriorityCheck.IsChecked == true;
         _settings.Theme = _theme;
         _settings.ListFontSize = FileList.FontSize;
@@ -167,8 +174,8 @@ public partial class MainWindow : Window
         SettingsStore.Save(_settings);
     }
 
-    private int ParsePadding() =>
-        Math.Clamp(int.TryParse(PaddingBox.Text, out var v) ? v : 0, 0, 200);
+    private static int ParsePadding(System.Windows.Controls.TextBox box) =>
+        Math.Clamp(int.TryParse(box.Text, out var v) ? v : 0, 0, 200);
 
     private void ListFontCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
@@ -584,7 +591,10 @@ public partial class MainWindow : Window
         {
             Defringe = DefringeCheck.IsChecked == true,
             LargestSubjectOnly = LargestCheck.IsChecked == true,
-            Padding = ParsePadding(),
+            PaddingTop = ParsePadding(PaddingTopBox),
+            PaddingBottom = ParsePadding(PaddingBottomBox),
+            PaddingLeft = ParsePadding(PaddingLeftBox),
+            PaddingRight = ParsePadding(PaddingRightBox),
             SizePriority = SizePriorityCheck.IsChecked == true,
         };
 
