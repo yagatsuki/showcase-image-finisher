@@ -35,6 +35,21 @@ public sealed record ModelDef(
         new[] { 0.485f, 0.456f, 0.406f }, new[] { 0.229f, 0.224f, 0.225f });
 
     public static readonly ModelDef[] All = { IsNet, U2Net, U2NetP };
+
+    /// <summary>
+    /// Depth estimation model (Depth Anything V2 Small, Apache-2.0),
+    /// used only by the "nearest subject only" finish option.
+    /// Deliberately not part of <see cref="All"/>: it is not a
+    /// background-removal model and must not appear in that combo box.
+    /// InputSize / Mean / Std carry its own preprocessing (518,
+    /// ImageNet normalization).
+    /// </summary>
+    public static readonly ModelDef DepthAnythingV2 = new(
+        "depth-anything-v2-small", "Depth Anything V2 Small（深度推定）",
+        "depth-anything-v2-small.onnx",
+        "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx",
+        "b06a70d234527236bdd08c00827b893d", 518,
+        new[] { 0.485f, 0.456f, 0.406f }, new[] { 0.229f, 0.224f, 0.225f });
 }
 
 public static class ModelStore

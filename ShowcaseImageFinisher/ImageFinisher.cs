@@ -51,6 +51,14 @@ public sealed record FinishOptions
     /// (after trimming, padding and the aspect expansion).</summary>
     public bool FlipHorizontal { get; init; }
 
+    /// <summary>Keep only the nearest subject, judged by estimated
+    /// depth (Depth Anything V2). For photos where the remover merged
+    /// the subject with artwork printed on a flat backdrop behind it
+    /// (e.g. a product box): the print sits at the backdrop's depth
+    /// and is cut from the mask, while the subject in front survives
+    /// whole. Needs the depth model path in ProcessFile.</summary>
+    public bool NearestSubjectOnly { get; init; }
+
     /// <summary>Size-first (lossy) encoding instead of lossless:
     /// PNG is quantized to a 256-color palette,
     /// WebP uses lossy quality 90, JPEG XL uses distance 1.0,
@@ -367,14 +375,115 @@ public static class ImageFinisher
     /// <summary>Full pipeline for one file. Returns output size info.</summary>
     public static (int W, int H, long Bytes) ProcessFile(
         string inputPath, string outputPath, ModelDef def, string modelPath,
-        OutputFormat format, FinishOptions? options = null)
+        OutputFormat format, FinishOptions? options = null,
+        string? depthModelPath = null)
     {
         var bytes = File.ReadAllBytes(inputPath);
         var (rgba, w, h) = DecodeRgba(bytes);
-        var mask = BgRemover.PredictMask(def, modelPath, FlattenRgb(rgba, w, h), w, h);
+        var flat = FlattenRgb(rgba, w, h);
+        var mask = BgRemover.PredictMask(def, modelPath, flat, w, h);
+        if (options?.NearestSubjectOnly == true && depthModelPath is not null)
+        {
+            var depth = DepthEstimator.PredictDepth(depthModelPath, flat, w, h);
+            CutMaskByDepth(mask, depth, w, h);
+        }
         var (cut, cw, ch) = ComposeAndTrim(rgba, w, h, mask, 8, options);
         var encoded = Encode(cut, cw, ch, format, options);
         File.WriteAllBytes(outputPath, encoded);
         return (cw, ch, encoded.LongLength);
+    }
+
+    /// <summary>
+    /// Cuts the far side out of a background-removal mask, in place.
+    /// Two stages, because a single depth threshold clips the far end
+    /// of the subject itself (its depth grades smoothly toward the
+    /// backdrop): an Otsu threshold over the depth inside the mask
+    /// marks the certainly-near core, then the kept region grows to
+    /// mask pixels at a lower bound (Otsu − 0.14) that are connected
+    /// to the core. A flat backdrop and anything printed on it sit at
+    /// one depth and never connect to the core, so they drop out
+    /// whole; the subject's far parts (a rear wheel, a wing) grade
+    /// into the core and survive. Verified on a model car in front of
+    /// its printed box: print 0–1% kept, car (wheels and wing
+    /// included) 100% kept.
+    /// </summary>
+    private static void CutMaskByDepth(byte[] mask, float[] depth, int w, int h)
+    {
+        const int contentThreshold = 128;
+        var hist = new int[256];
+        var total = 0;
+        for (var i = 0; i < w * h; i++)
+        {
+            if (mask[i] <= contentThreshold) continue;
+            hist[Math.Clamp((int)(depth[i] * 255f), 0, 255)]++;
+            total++;
+        }
+        if (total == 0) return;
+
+        // Otsu: the split that maximizes between-class variance.
+        long sumAll = 0;
+        for (var b = 0; b < 256; b++) sumAll += (long)b * hist[b];
+        long count0 = 0, sum0 = 0;
+        var bestVar = -1.0;
+        var otsu = 255;
+        for (var b = 0; b < 256; b++)
+        {
+            count0 += hist[b];
+            sum0 += (long)b * hist[b];
+            var count1 = total - count0;
+            if (count0 == 0 || count1 == 0) continue;
+            var mean0 = (double)sum0 / count0;
+            var mean1 = (double)(sumAll - sum0) / count1;
+            var variance = (double)count0 * count1 * (mean0 - mean1) * (mean0 - mean1);
+            if (variance > bestVar) { bestVar = variance; otsu = b; }
+        }
+        var strongThr = otsu / 255f;
+        var weakThr = Math.Max(0f, strongThr - 0.14f);
+
+        // Label the weak region (union-find, same scheme as
+        // LargestComponentBox) and note which components hold a
+        // strong (certainly-near) pixel.
+        var labels = new int[w * h];
+        var parent = new List<int> { 0 };
+        int Find(int v)
+        {
+            while (parent[v] != v) { parent[v] = parent[parent[v]]; v = parent[v]; }
+            return v;
+        }
+        bool IsWeak(int idx) => mask[idx] > contentThreshold && depth[idx] >= weakThr;
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            var idx = y * w + x;
+            if (!IsWeak(idx)) continue;
+            var left = x > 0 ? labels[idx - 1] : 0;
+            var top = y > 0 ? labels[idx - w] : 0;
+            if (left == 0 && top == 0)
+            {
+                labels[idx] = parent.Count;
+                parent.Add(parent.Count);
+            }
+            else if (left != 0 && top != 0)
+            {
+                var rl = Find(left); var rt = Find(top);
+                if (rl != rt) parent[Math.Max(rl, rt)] = Math.Min(rl, rt);
+                labels[idx] = Math.Min(rl, rt);
+            }
+            else labels[idx] = left != 0 ? left : top;
+        }
+        var hasStrong = new HashSet<int>();
+        for (var i = 0; i < w * h; i++)
+        {
+            if (labels[i] == 0) continue;
+            if (mask[i] > contentThreshold && depth[i] >= strongThr)
+                hasStrong.Add(Find(labels[i]));
+        }
+        if (hasStrong.Count == 0) return; // no confident core: keep the mask as-is
+        for (var i = 0; i < w * h; i++)
+        {
+            if (mask[i] <= contentThreshold) continue;
+            if (labels[i] == 0 || !hasStrong.Contains(Find(labels[i])))
+                mask[i] = 0;
+        }
     }
 }

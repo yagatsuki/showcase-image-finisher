@@ -135,6 +135,7 @@ public partial class MainWindow : Window
         OverwriteCheck.IsChecked = _settings.Overwrite;
         DefringeCheck.IsChecked = _settings.Defringe;
         LargestCheck.IsChecked = _settings.LargestSubjectOnly;
+        NearestCheck.IsChecked = _settings.NearestSubjectOnly;
         FlipCheck.IsChecked = _settings.FlipHorizontal;
         PaddingTopBox.Text = (_settings.PaddingTop ?? _settings.Padding).ToString();
         PaddingBottomBox.Text = (_settings.PaddingBottom ?? _settings.Padding).ToString();
@@ -163,6 +164,7 @@ public partial class MainWindow : Window
         _settings.Overwrite = OverwriteCheck.IsChecked == true;
         _settings.Defringe = DefringeCheck.IsChecked == true;
         _settings.LargestSubjectOnly = LargestCheck.IsChecked == true;
+        _settings.NearestSubjectOnly = NearestCheck.IsChecked == true;
         _settings.FlipHorizontal = FlipCheck.IsChecked == true;
         _settings.PaddingTop = ParsePadding(PaddingTopBox);
         _settings.PaddingBottom = ParsePadding(PaddingBottomBox);
@@ -615,6 +617,7 @@ public partial class MainWindow : Window
             AspectW = AspectPart(0),
             AspectH = AspectPart(1),
             FlipHorizontal = FlipCheck.IsChecked == true,
+            NearestSubjectOnly = NearestCheck.IsChecked == true,
             SizePriority = SizePriorityCheck.IsChecked == true,
         };
 
@@ -637,6 +640,24 @@ public partial class MainWindow : Window
                 Log("モデルのダウンロードが完了しました");
             }
 
+            string? depthModelPath = null;
+            if (options.NearestSubjectOnly)
+            {
+                var depthDef = ModelDef.DepthAnythingV2;
+                if (ModelStore.Exists(depthDef))
+                {
+                    depthModelPath = await ModelStore.EnsureAsync(depthDef, null, ct);
+                }
+                else
+                {
+                    Log($"深度モデル {depthDef.FileName} をダウンロードしています（初回のみ）...");
+                    var depthProgress = new Progress<double>(
+                        p => Bar.Value = p);
+                    depthModelPath = await ModelStore.EnsureAsync(depthDef, depthProgress, ct);
+                    Log("深度モデルのダウンロードが完了しました");
+                }
+            }
+
             Bar.Minimum = 0;
             Bar.Maximum = _items.Count;
             Bar.Value = 0;
@@ -656,7 +677,7 @@ public partial class MainWindow : Window
                 try
                 {
                     var result = await Task.Run(
-                        () => ImageFinisher.ProcessFile(item.FullPath, outPath, def, modelPath, format, options), ct);
+                        () => ImageFinisher.ProcessFile(item.FullPath, outPath, def, modelPath, format, options, depthModelPath), ct);
                     item.OutputPath = outPath;
                     if (ReferenceEquals(SelectedItem, item)) RefreshPreview();
                     item.Status = $"完了 → {Path.GetFileName(outPath)}（{result.W}x{result.H}, {result.Bytes / 1024} KB）";

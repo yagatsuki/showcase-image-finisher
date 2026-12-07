@@ -74,7 +74,7 @@ public static class BgRemover
         return ResizeGray(maskSmall, size, size, w, h);
     }
 
-    private static byte[] ResizeRgb(byte[] rgb, int w, int h, int nw, int nh)
+    internal static byte[] ResizeRgb(byte[] rgb, int w, int h, int nw, int nh)
     {
         // Skia surfaces are 4 bytes per pixel (Rgb888x): expand the packed
         // 24-bit triplets first, resize, then compact back to triplets.

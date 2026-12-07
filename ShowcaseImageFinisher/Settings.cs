@@ -24,6 +24,7 @@ public sealed class AppSettings
     // Aspect ratio preset tag ("16:9" etc.); empty means off.
     public string AspectRatio { get; set; } = "";
     public bool FlipHorizontal { get; set; }
+    public bool NearestSubjectOnly { get; set; }
     public bool SizePriority { get; set; }
     public string Theme { get; set; } = "Dark";
     public double ListFontSize { get; set; } = 12;
