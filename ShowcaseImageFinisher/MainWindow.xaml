@@ -182,6 +182,14 @@
                     <TextBox x:Name="PaddingLeftBox" Text="0" Width="40" Margin="6,2" VerticalContentAlignment="Center"/>
                     <TextBlock Text="右:" VerticalAlignment="Center" Margin="8,0,0,0"/>
                     <TextBox x:Name="PaddingRightBox" Text="0" Width="40" Margin="6,2" VerticalContentAlignment="Center"/>
+                    <TextBlock Text="アスペクト比:" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                    <ComboBox x:Name="AspectCombo" Width="78" Margin="6,2" VerticalContentAlignment="Center">
+                        <ComboBoxItem Content="なし" Tag=""/>
+                        <ComboBoxItem Content="16:9" Tag="16:9"/>
+                        <ComboBoxItem Content="4:3" Tag="4:3"/>
+                        <ComboBoxItem Content="3:2" Tag="3:2"/>
+                        <ComboBoxItem Content="1:1" Tag="1:1"/>
+                    </ComboBox>
                     <CheckBox x:Name="SizePriorityCheck" Content="容量優先（非可逆）" VerticalAlignment="Center" Margin="14,0,0,0"/>
                 </WrapPanel>
                 <TextBlock Foreground="{DynamicResource SubTextBrush}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"

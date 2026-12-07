@@ -40,6 +40,13 @@ public sealed record FinishOptions
     public int? PaddingLeft { get; init; }
     public int? PaddingRight { get; init; }
 
+    /// <summary>Aspect ratio to expand the trimmed box to, as width :
+    /// height units (e.g. 16 : 9). 0 disables. The box only grows,
+    /// centred on the subject; area outside the source image is filled
+    /// with transparency.</summary>
+    public int AspectW { get; init; }
+    public int AspectH { get; init; }
+
     /// <summary>Size-first (lossy) encoding instead of lossless:
     /// PNG is quantized to a 256-color palette,
     /// WebP uses lossy quality 90, JPEG XL uses distance 1.0,
@@ -145,11 +152,35 @@ public static class ImageFinisher
             if (padT > 0) minY = Math.Max(0, minY - padT);
             if (padB > 0) maxY = Math.Min(h - 1, maxY + padB);
         }
+        if (options.AspectW > 0 && options.AspectH > 0)
+        {
+            var boxW = maxX - minX + 1;
+            var boxH = maxY - minY + 1;
+            var k = Math.Max(
+                (boxW + options.AspectW - 1) / options.AspectW,
+                (boxH + options.AspectH - 1) / options.AspectH);
+            var targetW = options.AspectW * k;
+            var targetH = options.AspectH * k;
+            // Expand around the box centre. The box may leave the image;
+            // the extraction below fills the outside with transparency.
+            minX = (int)Math.Round(minX + boxW / 2.0 - targetW / 2.0);
+            minY = (int)Math.Round(minY + boxH / 2.0 - targetH / 2.0);
+            maxX = minX + targetW - 1;
+            maxY = minY + targetH - 1;
+        }
         var (nw, nh) = (maxX - minX + 1, maxY - minY + 1);
-        if (nw == w && nh == h) return (a, w, h);
+        if (nw == w && nh == h && minX == 0 && minY == 0) return (a, w, h);
         var cropped = new byte[nw * nh * 4];
         for (var y = 0; y < nh; y++)
-            Buffer.BlockCopy(a, ((minY + y) * w + minX) * 4, cropped, y * nw * 4, nw * 4);
+        {
+            var sy = minY + y;
+            if (sy < 0 || sy >= h) continue; // transparent extension
+            var sxFrom = Math.Max(0, minX);
+            var sxTo = Math.Min(w - 1, maxX);
+            if (sxTo < sxFrom) continue;
+            Buffer.BlockCopy(a, (sy * w + sxFrom) * 4, cropped,
+                (y * nw + (sxFrom - minX)) * 4, (sxTo - sxFrom + 1) * 4);
+        }
         return (cropped, nw, nh);
     }
 

@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         ModelCombo.DisplayMemberPath = nameof(ModelDef.Display);
         ModelCombo.SelectedIndex = 0;
         FormatCombo.SelectedIndex = 1; // WebP (lossless)
+        AspectCombo.SelectedIndex = 0; // なし
         JxlNote.Text = "JPEG XL: " + JxlEncoder.Diagnose() +
             "（libjxl 公式リリースの x64 版から、jxl.dll / jxl_threads.dll / jxl_cms.dll / brotli 系 DLL を exe と同じフォルダに置くと使えます。PNG / WebP はそのまま使えます）";
         LiqNote.Text = "PNG容量優先: " + ImageQuantizer.Diagnose() +
@@ -115,6 +116,8 @@ public partial class MainWindow : Window
         if (def is not null) ModelCombo.SelectedItem = def;
         foreach (System.Windows.Controls.ComboBoxItem it in FormatCombo.Items)
             if (it.Tag?.ToString() == _settings.FormatTag) { FormatCombo.SelectedItem = it; break; }
+        foreach (System.Windows.Controls.ComboBoxItem it in AspectCombo.Items)
+            if (it.Tag?.ToString() == (_settings.AspectRatio ?? "")) { AspectCombo.SelectedItem = it; break; }
         _theme = ThemeManager.Normalize(_settings.Theme);
         foreach (System.Windows.Controls.ComboBoxItem it in ThemeCombo.Items)
             if (it.Tag?.ToString() == _theme) { ThemeCombo.SelectedItem = it; break; }
@@ -150,6 +153,9 @@ public partial class MainWindow : Window
         _settings.FormatTag =
             (FormatCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag?.ToString()
             ?? _settings.FormatTag;
+        _settings.AspectRatio =
+            (AspectCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag?.ToString()
+            ?? _settings.AspectRatio;
         _settings.Suffix = SuffixBox.Text;
         _settings.UseCustomDir = OutDirRadio.IsChecked == true;
         _settings.CustomDir = OutDirBox.Text;
@@ -176,6 +182,15 @@ public partial class MainWindow : Window
 
     private static int ParsePadding(System.Windows.Controls.TextBox box) =>
         Math.Clamp(int.TryParse(box.Text, out var v) ? v : 0, 0, 200);
+
+    // "16:9" -> part 0 is 16, part 1 is 9; "なし" (empty tag) gives 0.
+    private int AspectPart(int index)
+    {
+        var tag = (AspectCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)
+            ?.Tag?.ToString() ?? "";
+        var parts = tag.Split(':');
+        return parts.Length == 2 && int.TryParse(parts[index], out var v) ? v : 0;
+    }
 
     private void ListFontCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
@@ -595,6 +610,8 @@ public partial class MainWindow : Window
             PaddingBottom = ParsePadding(PaddingBottomBox),
             PaddingLeft = ParsePadding(PaddingLeftBox),
             PaddingRight = ParsePadding(PaddingRightBox),
+            AspectW = AspectPart(0),
+            AspectH = AspectPart(1),
             SizePriority = SizePriorityCheck.IsChecked == true,
         };
 

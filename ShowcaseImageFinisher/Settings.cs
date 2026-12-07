@@ -21,6 +21,8 @@ public sealed class AppSettings
     public int? PaddingBottom { get; set; }
     public int? PaddingLeft { get; set; }
     public int? PaddingRight { get; set; }
+    // Aspect ratio preset tag ("16:9" etc.); empty means off.
+    public string AspectRatio { get; set; } = "";
     public bool SizePriority { get; set; }
     public string Theme { get; set; } = "Dark";
     public double ListFontSize { get; set; } = 12;
