@@ -31,6 +31,7 @@
     <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#A6A6A6"/>
     <SolidColorBrush x:Key="DropFillBrush" Color="#F7F7F7"/>
     <SolidColorBrush x:Key="DropStrokeBrush" Color="#ABADB3"/>
+    <SolidColorBrush x:Key="WarnBrush" Color="#B26A00"/>
     <SolidColorBrush x:Key="SplitterBrush" Color="#E5E5E5"/>
     <SolidColorBrush x:Key="DisabledTextBrush" Color="#6D6D6D"/>
     <DrawingBrush x:Key="CheckerBrush" TileMode="Tile"

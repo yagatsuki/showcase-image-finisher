@@ -35,6 +35,7 @@ public partial class MainWindow : Window
 
     private readonly ObservableCollection<JobItem> _items = new();
     private CancellationTokenSource? _cts;
+    private bool _running;
     private readonly AppSettings _settings = SettingsStore.Load();
     private string _theme = ThemeManager.Current;
     private bool _applyingSettings;
@@ -58,13 +59,11 @@ public partial class MainWindow : Window
         ModelCombo.SelectedIndex = 0;
         FormatCombo.SelectedIndex = 1; // WebP (lossless)
         AspectCombo.SelectedIndex = 0; // なし
-        JxlNote.Text = "JPEG XL: " + JxlEncoder.Diagnose() +
-            "（libjxl 公式リリースの x64 版から、jxl.dll / jxl_threads.dll / jxl_cms.dll / brotli 系 DLL を exe と同じフォルダに置くと使えます。PNG / WebP はそのまま使えます）";
-        LiqNote.Text = "PNG容量優先: " + ImageQuantizer.Diagnose() +
-            "（libimagequant.dll を exe と同じフォルダに置くと高品質な量子化になり、無い場合は内蔵量子化で処理します）";
-        AvifNote.Text = "AVIF: " + AvifEncoder.Diagnose() +
-            "（libavif 公式リリースの avifenc.exe を exe と同じフォルダに置くと使えます）";
         ApplySettings();
+        UpdateFormatNote();
+        // ApplySettings restores the pane width; with nothing selected
+        // yet, the pane must start collapsed regardless.
+        UpdatePreviewVisibility();
         Closing += (_, _) => SaveSettings();
         UpdateCount();
         try { RunStartupDiagnostics(); }
@@ -371,14 +370,23 @@ public partial class MainWindow : Window
     private JobItem? SelectedItem => FileList.SelectedItem as JobItem;
 
     private void FileList_SelectionChanged(
-        object sender, System.Windows.Controls.SelectionChangedEventArgs e) => RefreshPreview();
+        object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        RefreshPreview();
+        UpdatePreviewVisibility();
+    }
 
     private void PreviewMode_Changed(object sender, RoutedEventArgs e) => RefreshPreview();
 
-    private void PreviewCheck_Changed(object sender, RoutedEventArgs e)
+    private void PreviewCheck_Changed(object sender, RoutedEventArgs e) => UpdatePreviewVisibility();
+
+    // The preview pane takes space only while it has something to show:
+    // visible = the preview checkbox is on AND a file is selected. The
+    // user's pane width is kept in settings and restored on show.
+    private void UpdatePreviewVisibility()
     {
-        if (PreviewCard is null || PreviewSplitter is null) return;
-        var show = PreviewCheck.IsChecked == true;
+        if (PreviewCard is null || PreviewSplitter is null || PreviewCheck is null) return;
+        var show = PreviewCheck.IsChecked == true && SelectedItem is not null;
         if (!show && PreviewColumn.ActualWidth >= 120)
             _settings.PreviewWidth = PreviewColumn.ActualWidth;
         PreviewCard.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -471,9 +479,50 @@ public partial class MainWindow : Window
         catch (Exception ex) { Log($"診断: onnxruntime 読み込み NG: {ex.GetType().Name}: {ex.Message}"); }
     }
 
+    // ---------- format note (component status for the selected format) ----------
+
+    private void FormatCombo_SelectionChanged(
+        object sender, System.Windows.Controls.SelectionChangedEventArgs e) => UpdateFormatNote();
+
+    // Only the selected format's component status is shown, next to the
+    // format combo; the how-to details live in its tooltip. A missing
+    // required component (JPEG XL / AVIF) is shown in the warning color.
+    private void UpdateFormatNote()
+    {
+        if (FormatNote is null || FormatCombo is null) return;
+        var tag = (FormatCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string;
+        string text;
+        string? tip = null;
+        var warn = false;
+        switch (tag)
+        {
+            case "JpegXl":
+                text = "JPEG XL: " + JxlEncoder.Diagnose();
+                tip = "libjxl 公式リリースの x64 版から、jxl.dll / jxl_threads.dll / jxl_cms.dll / brotli 系 DLL を exe と同じフォルダに置くと使えます。PNG / WebP はそのまま使えます";
+                warn = !JxlEncoder.IsAvailable;
+                break;
+            case "Avif":
+                text = "AVIF: " + AvifEncoder.Diagnose();
+                tip = "libavif 公式リリースの avifenc.exe を exe と同じフォルダに置くと使えます";
+                warn = !AvifEncoder.IsAvailable;
+                break;
+            case "Png":
+                text = "PNG容量優先: " + ImageQuantizer.Diagnose();
+                tip = "libimagequant.dll を exe と同じフォルダに置くと高品質な量子化になり、無い場合は内蔵量子化で処理します";
+                break;
+            default:
+                text = "";
+                break;
+        }
+        FormatNote.Text = text;
+        FormatNote.ToolTip = tip;
+        FormatNote.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty,
+            warn ? "WarnBrush" : "SubTextBrush");
+    }
+
     // ---------- file intake ----------
 
-    private void DropArea_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void AddFiles_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new OpenFileDialog
         {
@@ -484,26 +533,48 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() == true) AddPaths(dlg.FileNames);
     }
 
-    private void DropArea_DragOver(object sender, DragEventArgs e)
+    // The whole window is the drop target. The Preview (tunneling)
+    // handlers run before any child sees the drag, so drops over text
+    // boxes can be refused: a file dropped there must not land in the
+    // list, and its path must never end up as text in the box. Drags
+    // without files (e.g. text) are left alone entirely.
+    private void Window_PreviewDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop)
-            ? DragDropEffects.Copy : DragDropEffects.None;
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        if (_running || IsOverTextBox(e.OriginalSource as DependencyObject))
+        {
+            e.Effects = DragDropEffects.None;
+            DropHighlight.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            e.Effects = DragDropEffects.Copy;
+            DropHighlight.Visibility = Visibility.Visible;
+        }
         e.Handled = true;
-        DropRect.Fill = new System.Windows.Media.BrushConverter()
-            .ConvertFrom("#30888888") as System.Windows.Media.Brush;
     }
 
-    private void DropArea_DragLeave(object sender, DragEventArgs e)
-    {
-        DropRect.Fill = new System.Windows.Media.BrushConverter()
-            .ConvertFrom("#10888888") as System.Windows.Media.Brush;
-    }
+    private void Window_DragLeave(object sender, DragEventArgs e) =>
+        DropHighlight.Visibility = Visibility.Collapsed;
 
-    private void DropArea_Drop(object sender, DragEventArgs e)
+    private void Window_PreviewDrop(object sender, DragEventArgs e)
     {
-        DropArea_DragLeave(sender, e);
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        DropHighlight.Visibility = Visibility.Collapsed;
+        e.Handled = true;
+        if (_running || IsOverTextBox(e.OriginalSource as DependencyObject)) return;
         if (e.Data.GetData(DataFormats.FileDrop) is string[] paths)
             AddPaths(paths);
+    }
+
+    private static bool IsOverTextBox(DependencyObject? src)
+    {
+        while (src is not null)
+        {
+            if (src is System.Windows.Controls.TextBox) return true;
+            src = System.Windows.Media.VisualTreeHelper.GetParent(src);
+        }
+        return false;
     }
 
     private void AddPaths(IEnumerable<string> paths)
@@ -714,9 +785,10 @@ public partial class MainWindow : Window
 
     private void SetRunning(bool running)
     {
+        _running = running;
         RunButton.IsEnabled = !running;
         CancelButton.IsEnabled = running;
-        DropArea.IsEnabled = !running;
+        AddFilesButton.IsEnabled = !running;
         if (!running) Bar.Value = 0;
     }
 
