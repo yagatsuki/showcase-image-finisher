@@ -207,13 +207,16 @@ public partial class MainWindow : Window
     private List<JobItem> SelectedOrdered() =>
         _items.Where(i => FileList.SelectedItems.Contains(i)).ToList();
 
-    private void CopyTextToClipboard(string text, string what)
+    private async void CopyTextToClipboard(string text, string what)
     {
         // CLIPBRD_E_CANT_OPEN: another process (clipboard manager,
         // remote desktop, screen capture, ...) holds the clipboard
-        // open for a moment. That is transient contention, so retry a
-        // few times with a short pause instead of failing outright.
-        for (var attempt = 1; ; attempt++)
+        // open. That contention can last longer than a quick retry
+        // loop — an earlier 8 x 60 ms version still lost sometimes —
+        // so retry with growing pauses for up to ~2.2 seconds total.
+        // Async, so the UI never freezes while waiting.
+        int[] delays = { 80, 160, 320, 640, 1000 };
+        for (var attempt = 0; ; attempt++)
         {
             try
             {
@@ -221,13 +224,15 @@ public partial class MainWindow : Window
                 Log($"{what}をコピーしました");
                 return;
             }
-            catch (Exception ex) when (attempt < 8 && IsClipboardBusy(ex))
+            catch (Exception ex) when (IsClipboardBusy(ex) && attempt < delays.Length)
             {
-                System.Threading.Thread.Sleep(60);
+                await Task.Delay(delays[attempt]);
             }
             catch (Exception ex)
             {
-                Log($"コピーに失敗しました: {ex.Message}");
+                Log(IsClipboardBusy(ex)
+                    ? "コピーに失敗しました: クリップボードを他のアプリが使用中のため開けませんでした"
+                    : $"コピーに失敗しました: {ex.Message}");
                 return;
             }
         }

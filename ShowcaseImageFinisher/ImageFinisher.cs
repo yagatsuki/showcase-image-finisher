@@ -81,28 +81,89 @@ public static class ImageFinisher
     /// <summary>Decodes image bytes to unpremultiplied RGBA (w*h*4).</summary>
     public static (byte[] Rgba, int W, int H) DecodeRgba(byte[] bytes)
     {
-        // SKBitmap.Decode(byte[]) throws ArgumentNullException when no
-        // codec exists for the data (the shipped SkiaSharp build has no
-        // AVIF / HEIC / JPEG XL decoder). Turn that into the guidance
-        // message so unsupported input reads as unsupported.
-        SKBitmap? decoded;
-        try
+        var bmp = TryDecode(bytes);
+        if (bmp is null && SniffImageFormat(bytes) == "AVIF")
         {
-            decoded = SKBitmap.Decode(bytes);
+            // No SkiaSharp decoder for AVIF; avifdec.exe (when placed
+            // next to the exe) converts it to PNG first. Its guidance
+            // exception propagates when the exe is missing.
+            bmp = TryDecode(AvifDecoder.DecodeToPngBytes(bytes));
         }
-        catch (ArgumentNullException)
-        {
-            decoded = null;
-        }
-        using var bmp = decoded
-            ?? throw new InvalidDataException("対応していない画像形式、または壊れたファイルです");
-        var (w, h) = (bmp.Width, bmp.Height);
+        using var decoded = bmp ?? throw UndecodableError(bytes);
+        var (w, h) = (decoded.Width, decoded.Height);
         using var rgba = new SKBitmap(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Unpremul));
         using (var canvas = new SKCanvas(rgba))
-            canvas.DrawBitmap(bmp, 0, 0);
+            canvas.DrawBitmap(decoded, 0, 0);
         var buf = new byte[w * h * 4];
         Marshal.Copy(rgba.GetPixels(), buf, 0, buf.Length);
         return (buf, w, h);
+    }
+
+    private static SKBitmap? TryDecode(byte[] bytes)
+    {
+        // SKBitmap.Decode(byte[]) throws ArgumentNullException when no
+        // codec exists for the data (the shipped SkiaSharp build has no
+        // AVIF / HEIC / JPEG XL decoder).
+        try { return SKBitmap.Decode(bytes); }
+        catch (ArgumentNullException) { return null; }
+    }
+
+    private static InvalidDataException UndecodableError(byte[] bytes) =>
+        SniffImageFormat(bytes) switch
+        {
+            "HEIC" => new InvalidDataException(
+                "このファイルは HEIC 形式のようです。SIF は HEIC の入力に対応していません"),
+            "JPEG XL" => new InvalidDataException(
+                "このファイルは JPEG XL 形式のようです。SIF は JPEG XL の入力に対応していません"),
+            { } name => new InvalidDataException(
+                $"このファイルは {name} 形式のようですが、読み込めませんでした（ファイルが壊れている可能性があります）"),
+            _ => new InvalidDataException(
+                "対応していない画像形式、または壊れたファイルです"),
+        };
+
+    /// <summary>
+    /// Best-effort format detection from magic bytes, used only to
+    /// make "cannot read this file" errors specific (the extension
+    /// cannot be trusted: browsers save AVIF bytes under .jpg names).
+    /// Returns null when nothing matches.
+    /// </summary>
+    private static string? SniffImageFormat(byte[] b)
+    {
+        static bool At(byte[] b, int off, string s)
+        {
+            if (b.Length < off + s.Length) return false;
+            for (var i = 0; i < s.Length; i++)
+                if (b[off + i] != (byte)s[i]) return false;
+            return true;
+        }
+
+        if (b.Length >= 4 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47)
+            return "PNG";
+        if (b.Length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF)
+            return "JPEG";
+        if (At(b, 0, "GIF8")) return "GIF";
+        if (At(b, 0, "RIFF") && At(b, 8, "WEBP")) return "WebP";
+        if (At(b, 0, "BM")) return "BMP";
+        if (b.Length >= 4 &&
+            ((b[0] == 0x49 && b[1] == 0x49 && b[2] == 0x2A && b[3] == 0x00) ||
+             (b[0] == 0x4D && b[1] == 0x4D && b[2] == 0x00 && b[3] == 0x2A)))
+            return "TIFF";
+        if (b.Length >= 4 && b[0] == 0x00 && b[1] == 0x00 && b[2] == 0x01 && b[3] == 0x00)
+            return "ICO";
+        if (b.Length >= 2 && b[0] == 0xFF && b[1] == 0x0A)
+            return "JPEG XL";
+        if (At(b, 4, "ftyp") && b.Length >= 12)
+        {
+            var brand = System.Text.Encoding.ASCII.GetString(b, 8, 4);
+            return brand switch
+            {
+                "avif" or "avis" => "AVIF",
+                "heic" or "heix" or "hevc" or "mif1" or "mif2" or "msf1" => "HEIC",
+                "jxl " => "JPEG XL",
+                _ => null,
+            };
+        }
+        return null;
     }
 
     /// <summary>Flattens RGBA onto black and returns RGB triplets (w*h*3).</summary>

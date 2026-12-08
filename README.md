@@ -58,7 +58,7 @@ flowchart LR
 
 ## 対応形式
 
-| 入力 | PNG / JPEG / WebP / BMP / GIF / TIFF / ICO（デコードは SkiaSharp に依存します。AVIF / HEIC / JPEG XL は入力に対応していません。読めないファイルは、そのファイルだけエラーとして表示されます） |
+| 入力 | PNG / JPEG / WebP / BMP / GIF / TIFF / ICO（デコードは SkiaSharp に依存します）。AVIF は avifdec.exe を exe と同じフォルダに置くと入力できます。HEIC / JPEG XL は入力に対応していません。読めないファイルは、そのファイルだけ、中身の形式名を添えてエラーとして表示されます |
 |---|---|
 | 出力 | PNG、WebP、JPEG XL（要 jxl.dll）、AVIF（要 avifenc.exe）。既定は「容量優先（非可逆）」、チェックを外すと可逆 |
 
@@ -127,6 +127,11 @@ libavif 公式リリースの **Windows 版**パッケージ
 表示される注記で確認できます。
 avifenc.exe が無い場合は AVIF だけがエラーになり、他の形式は
 そのまま使えます。
+
+AVIF ファイルを入力に使う場合は、同じパッケージから
+`avifdec.exe` も取り出して同じフォルダに置いてください。
+ブラウザが `.jpg` の名前で保存した AVIF（Amazon 等の商品画像に
+あります）も、そのまま読み込めます。
 
 - libavif: https://github.com/AOMediaCodec/libavif/releases
 
