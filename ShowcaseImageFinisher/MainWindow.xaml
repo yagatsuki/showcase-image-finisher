@@ -166,7 +166,10 @@
                 <WrapPanel Margin="0,4,0,0">
                     <CheckBox x:Name="DefringeCheck" Content="輪郭のフリンジ除去" VerticalAlignment="Center"/>
                     <CheckBox x:Name="LargestCheck" Content="一番大きい被写体だけに合わせる" VerticalAlignment="Center" Margin="14,0,0,0"/>
-                    <CheckBox x:Name="NearestCheck" Content="手前の被写体だけ残す" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                    <CheckBox x:Name="NearestCheck" Content="手前の被写体だけ残す" VerticalAlignment="Center" Margin="14,0,0,0" Checked="NearestCheck_Changed" Unchecked="NearestCheck_Changed"/>
+                    <TextBlock x:Name="DepthBandLabel" Text="深度の許容幅:" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    <Slider x:Name="DepthBandSlider" Minimum="0" Maximum="0.30" TickFrequency="0.01" IsSnapToTickEnabled="True" Width="110" VerticalAlignment="Center" Margin="6,0,0,0" ValueChanged="DepthBandSlider_ValueChanged" ToolTip="手前の被写体だけ残す の効き具合。小さいほど奥の印刷を強く切りますが、被写体の遠い部分まで削る危険があります。大きいほど残し気味になります"/>
+                    <TextBlock x:Name="DepthBandValue" Text="0.14" VerticalAlignment="Center" Margin="6,0,0,0"/>
                     <CheckBox x:Name="FlipCheck" Content="左右反転" VerticalAlignment="Center" Margin="14,0,0,0"/>
                     <TextBlock Text="余白(px) 上:" VerticalAlignment="Center" Margin="14,0,0,0"/>
                     <TextBox x:Name="PaddingTopBox" Text="0" Width="40" Margin="6,2" VerticalContentAlignment="Center"/>

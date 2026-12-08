@@ -135,6 +135,8 @@ public partial class MainWindow : Window
         DefringeCheck.IsChecked = _settings.Defringe;
         LargestCheck.IsChecked = _settings.LargestSubjectOnly;
         NearestCheck.IsChecked = _settings.NearestSubjectOnly;
+        DepthBandSlider.Value = Math.Clamp(_settings.DepthBand, 0, 0.30);
+        UpdateDepthBandUi();
         FlipCheck.IsChecked = _settings.FlipHorizontal;
         PaddingTopBox.Text = (_settings.PaddingTop ?? _settings.Padding).ToString();
         PaddingBottomBox.Text = (_settings.PaddingBottom ?? _settings.Padding).ToString();
@@ -164,6 +166,7 @@ public partial class MainWindow : Window
         _settings.Defringe = DefringeCheck.IsChecked == true;
         _settings.LargestSubjectOnly = LargestCheck.IsChecked == true;
         _settings.NearestSubjectOnly = NearestCheck.IsChecked == true;
+        _settings.DepthBand = DepthBandSlider.Value;
         _settings.FlipHorizontal = FlipCheck.IsChecked == true;
         _settings.PaddingTop = ParsePadding(PaddingTopBox);
         _settings.PaddingBottom = ParsePadding(PaddingBottomBox);
@@ -200,6 +203,26 @@ public partial class MainWindow : Window
         if (_applyingSettings) return;
         var tag = (ListFontCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag?.ToString();
         if (double.TryParse(tag, out var fs)) FileList.FontSize = fs;
+    }
+
+    // ---------- depth band (nearest-subject cut tuning) ----------
+
+    private void NearestCheck_Changed(object sender, RoutedEventArgs e) =>
+        UpdateDepthBandUi();
+
+    private void UpdateDepthBandUi()
+    {
+        var on = NearestCheck.IsChecked == true;
+        DepthBandLabel.IsEnabled = on;
+        DepthBandSlider.IsEnabled = on;
+        DepthBandValue.IsEnabled = on;
+    }
+
+    private void DepthBandSlider_ValueChanged(object sender,
+        RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (DepthBandValue is not null)
+            DepthBandValue.Text = DepthBandSlider.Value.ToString("0.00");
     }
 
     // ---------- copy (list rows / log lines) ----------
@@ -694,6 +717,7 @@ public partial class MainWindow : Window
             AspectH = AspectPart(1),
             FlipHorizontal = FlipCheck.IsChecked == true,
             NearestSubjectOnly = NearestCheck.IsChecked == true,
+            DepthBand = (float)DepthBandSlider.Value,
             SizePriority = SizePriorityCheck.IsChecked == true,
         };
 

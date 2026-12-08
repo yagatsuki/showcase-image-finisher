@@ -25,6 +25,9 @@ public sealed class AppSettings
     public string AspectRatio { get; set; } = "";
     public bool FlipHorizontal { get; set; }
     public bool NearestSubjectOnly { get; set; }
+    // Depth-cut allowance below the core threshold (0 to 0.30);
+    // smaller cuts harder. Used by the "nearest subject only" cut.
+    public double DepthBand { get; set; } = 0.14;
     // Lossy ("size priority") output is the default; uncheck the box in
     // the UI for lossless. Settings files saved by older versions carry
     // their own value, which keeps winning over this default.

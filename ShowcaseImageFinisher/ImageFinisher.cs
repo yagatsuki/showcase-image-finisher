@@ -59,6 +59,13 @@ public sealed record FinishOptions
     /// whole. Needs the depth model path in ProcessFile.</summary>
     public bool NearestSubjectOnly { get; init; }
 
+    /// <summary>How far below the Otsu core threshold the depth cut
+    /// still keeps mask pixels connected to the core (0 to 0.30).
+    /// Smaller cuts backdrop print harder but risks the subject's far
+    /// parts; larger plays safe. 0.14 is the long-standing default,
+    /// tuned on the printed-box case.</summary>
+    public float DepthBand { get; init; } = 0.14f;
+
     /// <summary>Size-first (lossy) encoding instead of lossless:
     /// PNG is quantized to a 256-color palette,
     /// WebP uses lossy quality 90, JPEG XL uses distance 1.0,
@@ -446,7 +453,7 @@ public static class ImageFinisher
         if (options?.NearestSubjectOnly == true && depthModelPath is not null)
         {
             var depth = DepthEstimator.PredictDepth(depthModelPath, flat, w, h);
-            CutMaskByDepth(mask, depth, w, h);
+            CutMaskByDepth(mask, depth, w, h, options.DepthBand);
         }
         var (cut, cw, ch) = ComposeAndTrim(rgba, w, h, mask, 8, options);
         var encoded = Encode(cut, cw, ch, format, options);
@@ -460,15 +467,15 @@ public static class ImageFinisher
     /// of the subject itself (its depth grades smoothly toward the
     /// backdrop): an Otsu threshold over the depth inside the mask
     /// marks the certainly-near core, then the kept region grows to
-    /// mask pixels at a lower bound (Otsu − 0.14) that are connected
+    /// mask pixels at a lower bound (Otsu − band) that are connected
     /// to the core. A flat backdrop and anything printed on it sit at
     /// one depth and never connect to the core, so they drop out
     /// whole; the subject's far parts (a rear wheel, a wing) grade
     /// into the core and survive. Verified on a model car in front of
-    /// its printed box: print 0–1% kept, car (wheels and wing
-    /// included) 100% kept.
+    /// its printed box at the default band 0.14: print 0–1% kept, car
+    /// (wheels and wing included) 100% kept.
     /// </summary>
-    private static void CutMaskByDepth(byte[] mask, float[] depth, int w, int h)
+    private static void CutMaskByDepth(byte[] mask, float[] depth, int w, int h, float band)
     {
         const int contentThreshold = 128;
         var hist = new int[256];
@@ -499,7 +506,7 @@ public static class ImageFinisher
             if (variance > bestVar) { bestVar = variance; otsu = b; }
         }
         var strongThr = otsu / 255f;
-        var weakThr = Math.Max(0f, strongThr - 0.14f);
+        var weakThr = Math.Max(0f, strongThr - band);
 
         // Label the weak region (union-find, same scheme as
         // LargestComponentBox) and note which components hold a
