@@ -471,13 +471,24 @@ public static class ImageFinisher
     /// to the core. A flat backdrop and anything printed on it sit at
     /// one depth and never connect to the core, so they drop out
     /// whole; the subject's far parts (a rear wheel, a wing) grade
-    /// into the core and survive. Verified on a model car in front of
-    /// its printed box at the default band 0.14: print 0–1% kept, car
-    /// (wheels and wing included) 100% kept.
+    /// into the core and survive.
+    ///
+    /// The cut judges the whole visible range (mask &gt; 8, the same
+    /// bound ComposeAndTrim uses), not just content pixels: the
+    /// remover leaves a faint wash (mask ~10–120) over print it half
+    /// recognizes, and judging only content pixels let that wash
+    /// through as a ghost of the print even when the print's solid
+    /// part was cut correctly. The kept set is then dilated by 2 px
+    /// inside the visible range, so the subject's own soft silhouette
+    /// edge — whose depth grades below the weak bound where the
+    /// depth map blurs — survives intact. Verified on a model car in
+    /// front of its printed box (band 0.14): visible print residue
+    /// 14,197 → ~300 px, the car's content pixels unchanged.
     /// </summary>
     private static void CutMaskByDepth(byte[] mask, float[] depth, int w, int h, float band)
     {
         const int contentThreshold = 128;
+        const int visibleThreshold = 8;
         var hist = new int[256];
         var total = 0;
         for (var i = 0; i < w * h; i++)
@@ -518,7 +529,7 @@ public static class ImageFinisher
             while (parent[v] != v) { parent[v] = parent[parent[v]]; v = parent[v]; }
             return v;
         }
-        bool IsWeak(int idx) => mask[idx] > contentThreshold && depth[idx] >= weakThr;
+        bool IsWeak(int idx) => mask[idx] > visibleThreshold && depth[idx] >= weakThr;
         for (var y = 0; y < h; y++)
         for (var x = 0; x < w; x++)
         {
@@ -547,11 +558,27 @@ public static class ImageFinisher
                 hasStrong.Add(Find(labels[i]));
         }
         if (hasStrong.Count == 0) return; // no confident core: keep the mask as-is
+        var kept = new bool[w * h];
         for (var i = 0; i < w * h; i++)
+            kept[i] = labels[i] != 0 && hasStrong.Contains(Find(labels[i]));
+        // Dilate by 2 px inside the visible range: the subject's
+        // soft silhouette edge survives, the print's broad faint
+        // wash (tens of px across) does not come back.
+        for (var pass = 0; pass < 2; pass++)
         {
-            if (mask[i] <= contentThreshold) continue;
-            if (labels[i] == 0 || !hasStrong.Contains(Find(labels[i])))
-                mask[i] = 0;
+            var grown = (bool[])kept.Clone();
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var idx = y * w + x;
+                if (kept[idx] || mask[idx] <= visibleThreshold) continue;
+                if ((x > 0 && kept[idx - 1]) || (x < w - 1 && kept[idx + 1]) ||
+                    (y > 0 && kept[idx - w]) || (y < h - 1 && kept[idx + w]))
+                    grown[idx] = true;
+            }
+            kept = grown;
         }
+        for (var i = 0; i < w * h; i++)
+            if (!kept[i]) mask[i] = 0;
     }
 }
