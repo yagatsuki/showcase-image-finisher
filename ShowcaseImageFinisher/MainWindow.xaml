@@ -126,7 +126,10 @@
                 <TextBlock Text="設定" FontWeight="SemiBold" Margin="2,0,0,4"/>
                 <WrapPanel>
                     <TextBlock Text="背景除去モデル:" VerticalAlignment="Center"/>
-                    <ComboBox x:Name="ModelCombo" Width="200" Margin="6,2"/>
+                    <ComboBox x:Name="ModelCombo" Width="200" Margin="6,2"
+                              SelectionChanged="ModelCombo_SelectionChanged"/>
+                    <TextBlock x:Name="ModelNote" VerticalAlignment="Center" Margin="4,0,0,0"
+                               FontSize="11" Foreground="{DynamicResource SubTextBrush}"/>
                     <TextBlock Text="出力形式:" VerticalAlignment="Center" Margin="12,0,0,0"/>
                     <ComboBox x:Name="FormatCombo" Width="140" Margin="6,2"
                               SelectionChanged="FormatCombo_SelectionChanged">

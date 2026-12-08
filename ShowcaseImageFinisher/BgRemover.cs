@@ -60,15 +60,18 @@ public static class BgRemover
                 $"モデルの出力形式が想定と異なります (shape: {string.Join("x", output.Dimensions.ToArray())})");
 
         // Post-process like rembg: min-max normalize channel 0, scale to
-        // bytes, then resize the mask back to the original size.
+        // bytes, then resize the mask back to the original size. Models
+        // flagged SigmoidOutput (BiRefNet) get a sigmoid first, matching
+        // rembg's session for them.
+        float Post(float v) => def.SigmoidOutput ? 1f / (1f + MathF.Exp(-v)) : v;
         var mn = float.MaxValue;
         var mx = float.MinValue;
-        foreach (var v in output) { if (v < mn) mn = v; if (v > mx) mx = v; }
+        foreach (var raw in output) { var v = Post(raw); if (v < mn) mn = v; if (v > mx) mx = v; }
         var range = Math.Max(mx - mn, 1e-6f);
         var maskSmall = new byte[plane];
         for (var i = 0; i < plane; i++)
         {
-            var v = Math.Clamp((output[0, 0, i / size, i % size] - mn) / range, 0f, 1f);
+            var v = Math.Clamp((Post(output[0, 0, i / size, i % size]) - mn) / range, 0f, 1f);
             maskSmall[i] = (byte)(v * 255f);
         }
         return ResizeGray(maskSmall, size, size, w, h);

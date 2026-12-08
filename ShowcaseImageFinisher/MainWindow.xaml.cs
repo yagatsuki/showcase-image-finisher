@@ -61,6 +61,7 @@ public partial class MainWindow : Window
         AspectCombo.SelectedIndex = 0; // なし
         ApplySettings();
         UpdateFormatNote();
+        UpdateModelNote();
         // ApplySettings restores the pane width; with nothing selected
         // yet, the pane must start collapsed regardless.
         UpdatePreviewVisibility();
@@ -505,6 +506,27 @@ public partial class MainWindow : Window
             Log("診断: onnxruntime 読み込み OK");
         }
         catch (Exception ex) { Log($"診断: onnxruntime 読み込み NG: {ex.GetType().Name}: {ex.Message}"); }
+    }
+
+    // ---------- model note (caution for heavy models) ----------
+
+    private void ModelCombo_SelectionChanged(
+        object sender, System.Windows.Controls.SelectionChangedEventArgs e) => UpdateModelNote();
+
+    // Only BiRefNet-lite carries a caution: it is by far the heaviest
+    // model here. Shown next to the model combo in the warning color,
+    // with the details in the tooltip; other models show nothing.
+    private void UpdateModelNote()
+    {
+        if (ModelNote is null || ModelCombo is null) return;
+        var def = ModelCombo.SelectedItem as ModelDef;
+        var heavy = def is not null && def.Id == ModelDef.BiRefNetLite.Id;
+        ModelNote.Text = heavy ? "注意: 処理が重く、メモリも多く使います" : "";
+        ModelNote.ToolTip = heavy
+            ? "BiRefNet-lite はマスクが最も綺麗な一方で、1枚あたり十数秒以上かかることがあり、メモリも多く使います（メモリ不足の環境では処理に失敗する場合があります）。モデルは初回のみ約224MBをダウンロードします"
+            : null;
+        ModelNote.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty,
+            heavy ? "WarnBrush" : "SubTextBrush");
     }
 
     // ---------- format note (component status for the selected format) ----------

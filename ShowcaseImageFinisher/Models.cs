@@ -13,12 +13,34 @@ public sealed record ModelDef(
     string Id, string Display, string FileName, string Url, string Md5,
     int InputSize, float[] Mean, float[] Std)
 {
+    /// <summary>
+    /// True when the model's raw output is logits that rembg passes
+    /// through a sigmoid before the min-max normalization (BiRefNet).
+    /// isnet / u2net outputs are used as-is, like rembg does for them.
+    /// </summary>
+    public bool SigmoidOutput { get; init; }
+
     public static readonly ModelDef IsNet = new(
         "isnet-general-use", "isnet-general-use（高品質・重め）",
         "isnet-general-use.onnx",
         "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx",
         "fc16ebd8b0c10d971d3513d564d01e29", 1024,
         new[] { 0.5f, 0.5f, 0.5f }, new[] { 1.0f, 1.0f, 1.0f });
+
+    /// <summary>
+    /// BiRefNet (lite / Swin-v1-tiny backbone). Much cleaner masks than
+    /// isnet (far less faint residue), at the cost of a 224 MB model, a
+    /// slow 1024x1024 inference and high memory use. Its raw output is
+    /// logits, so the sigmoid post-processing applies. The file name on
+    /// disk differs from the release asset name, like rembg's cache.
+    /// </summary>
+    public static readonly ModelDef BiRefNetLite = new(
+        "birefnet-general-lite", "BiRefNet-lite（最高品質・重い）",
+        "birefnet-general-lite.onnx",
+        "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx",
+        "4fab47adc4ff364be1713e97b7e66334", 1024,
+        new[] { 0.485f, 0.456f, 0.406f }, new[] { 0.229f, 0.224f, 0.225f })
+    { SigmoidOutput = true };
 
     public static readonly ModelDef U2Net = new(
         "u2net", "u2net（標準）",
@@ -34,7 +56,7 @@ public sealed record ModelDef(
         "8e83ca70e441ab06c318d82300c84806", 320,
         new[] { 0.485f, 0.456f, 0.406f }, new[] { 0.229f, 0.224f, 0.225f });
 
-    public static readonly ModelDef[] All = { IsNet, U2Net, U2NetP };
+    public static readonly ModelDef[] All = { IsNet, BiRefNetLite, U2Net, U2NetP };
 
     /// <summary>
     /// Depth estimation model (Depth Anything V2 Small, Apache-2.0),
