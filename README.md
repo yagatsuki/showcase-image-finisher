@@ -2,13 +2,13 @@
 
 コレクションのカタログ／ショーケース用画像を作るための、Windows 向け
 画像仕上げツールです。商品写真に対して **背景除去 → 透明余白の
-トリミング → 可逆出力** を、複数ファイルまとめて一括で行います。
+トリミング → 出力** を、複数ファイルまとめて一括で行います。
 
 ```mermaid
 flowchart LR
     A[商品写真<br/>PNG / JPEG / WebP など] --> B[背景除去<br/>ONNX モデル]
     B --> C[透明余白を<br/>輪郭までトリミング]
-    C --> D[可逆で保存<br/>PNG / WebP / JPEG XL / AVIF]
+    C --> D[保存<br/>PNG / WebP / JPEG XL / AVIF]
 ```
 
 ## 特徴
@@ -18,10 +18,11 @@ flowchart LR
   落とすと中の画像を読み込みます
 - **複数ファイルを一括処理** ― 1件ごとに進み具合と結果を表示し、
   途中で中止もできます
-- **出力は可逆が既定、「容量優先」も選択可** ― PNG / WebP /
-  JPEG XL / AVIF から選択。容量優先をオンにすると非可逆で大幅に
-  小さくなります（PNG は256色へ量子化、WebP は画質90、
-  JPEG XL は distance 1.0、AVIF は画質90）
+- **出力は「容量優先（非可逆）」が既定、可逆も選択可** ― PNG /
+  WebP / JPEG XL / AVIF から選択。容量優先（既定オン）では非可逆で
+  大幅に小さくなります（PNG は256色へ量子化、WebP は画質90、
+  JPEG XL は distance 1.0、AVIF は画質90）。チェックを外すと
+  可逆で出力します
 - **背景除去は rembg と同一方式** ― 同じ ONNX モデルを使い、前処理
   （リサイズ → 画像の最大値で正規化 → チャンネルごとの標準化）も
   rembg の実装に合わせてあります（本体の出力と一致することを
@@ -59,7 +60,7 @@ flowchart LR
 
 | 入力 | PNG / JPEG / WebP / BMP / GIF / TIFF / ICO（デコードは SkiaSharp に依存します。AVIF / HEIC / JPEG XL は入力に対応していません。読めないファイルは、そのファイルだけエラーとして表示されます） |
 |---|---|
-| 出力 | PNG、WebP、JPEG XL（要 jxl.dll）、AVIF（要 avifenc.exe）。既定は可逆、「容量優先」オンで非可逆 |
+| 出力 | PNG、WebP、JPEG XL（要 jxl.dll）、AVIF（要 avifenc.exe）。既定は「容量優先（非可逆）」、チェックを外すと可逆 |
 
 ## 背景除去モデル
 
@@ -152,6 +153,7 @@ A Windows (WPF) batch tool that finishes product photos for collection
 catalogs and showcases: background removal with the same ONNX models
 and preprocessing as rembg (verified to match rembg's output), tight
 trimming of transparent margins (cleaning near-zero alpha noise first),
-and lossless export to PNG, WebP, JPEG XL (via libjxl, DLL not
-bundled), or AVIF (via the official avifenc.exe, not bundled).
-Drag & drop or click to add files, process many at once.
+and export to PNG, WebP, JPEG XL (via libjxl, DLL not bundled), or
+AVIF (via the official avifenc.exe, not bundled). Lossy "size
+priority" output is the default; lossless is one checkbox away.
+Drop files anywhere on the window or use the add button.

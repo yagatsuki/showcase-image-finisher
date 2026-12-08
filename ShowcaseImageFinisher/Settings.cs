@@ -25,7 +25,10 @@ public sealed class AppSettings
     public string AspectRatio { get; set; } = "";
     public bool FlipHorizontal { get; set; }
     public bool NearestSubjectOnly { get; set; }
-    public bool SizePriority { get; set; }
+    // Lossy ("size priority") output is the default; uncheck the box in
+    // the UI for lossless. Settings files saved by older versions carry
+    // their own value, which keeps winning over this default.
+    public bool SizePriority { get; set; } = true;
     public string Theme { get; set; } = "Dark";
     public double ListFontSize { get; set; } = 12;
     public double NameColumnWidth { get; set; } = 340;
