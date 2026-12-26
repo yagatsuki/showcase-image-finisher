@@ -66,6 +66,17 @@ public sealed record FinishOptions
     /// tuned on the printed-box case.</summary>
     public float DepthBand { get; init; } = 0.14f;
 
+    /// <summary>Repair interior transparent holes (windows or plates
+    /// judged as background) with a second removal pass: when the mask
+    /// encloses at least 200 transparent pixels, everything outside
+    /// the outer contour is painted magenta and removal runs again on
+    /// the painted image; only the contour interior takes the second
+    /// mask, so the outer outline and fringe stay from the first pass.
+    /// Images without such holes cost one hole check and nothing else.
+    /// Applied after the depth cut, so painted-over backdrop print
+    /// cannot come back.</summary>
+    public bool TwoPass { get; init; }
+
     /// <summary>Size-first (lossy) encoding instead of lossless:
     /// PNG is quantized to a 256-color palette,
     /// WebP uses lossy quality 90, JPEG XL uses distance 1.0,
@@ -440,8 +451,10 @@ public static class ImageFinisher
         return ms.ToArray();
     }
 
-    /// <summary>Full pipeline for one file. Returns output size info.</summary>
-    public static (int W, int H, long Bytes) ProcessFile(
+    /// <summary>Full pipeline for one file. Returns output size info
+    /// and the interior-hole pixel count the two-pass repair fixed
+    /// (0 when it did not run).</summary>
+    public static (int W, int H, long Bytes, int TwoPassHoles) ProcessFile(
         string inputPath, string outputPath, ModelDef def, string modelPath,
         OutputFormat format, FinishOptions? options = null,
         string? depthModelPath = null)
@@ -455,10 +468,108 @@ public static class ImageFinisher
             var depth = DepthEstimator.PredictDepth(depthModelPath, flat, w, h);
             CutMaskByDepth(mask, depth, w, h, options.DepthBand);
         }
+        var twoPassHoles = 0;
+        if (options?.TwoPass == true)
+            twoPassHoles = RepairInteriorHoles(def, modelPath, flat, mask, w, h);
         var (cut, cw, ch) = ComposeAndTrim(rgba, w, h, mask, 8, options);
         var encoded = Encode(cut, cw, ch, format, options);
         File.WriteAllBytes(outputPath, encoded);
-        return (cw, ch, encoded.LongLength);
+        return (cw, ch, encoded.LongLength, twoPassHoles);
+    }
+
+    /// <summary>
+    /// Second removal pass for interior transparent holes, in place.
+    /// Windows and white plates can match the background closely
+    /// enough that the remover judges them as background, leaving a
+    /// transparent hole inside the subject. When the mask encloses
+    /// at least 200 transparent pixels, everything outside the outer
+    /// contour is painted magenta (a color the subject does not
+    /// contain) and removal runs again on the painted image: the
+    /// interior is then judged against an unrelated color instead of
+    /// the background it resembles. Only the contour interior takes
+    /// the second mask; the outer outline and fringe stay exactly as
+    /// the first pass made them. Returns the hole pixel count that
+    /// triggered the second pass, or 0 when it did not run.
+    /// Verified on a black RX-8 whose rear plate vanished (holes
+    /// 959 and 2,379 px, both to 0, content unchanged) and on the
+    /// printed-box case with the depth cut (no holes, no trigger).
+    /// </summary>
+    private static int RepairInteriorHoles(
+        ModelDef def, string modelPath, byte[] flatRgb, byte[] mask, int w, int h)
+    {
+        const int contentThreshold = 128;
+        const int visibleThreshold = 8;
+        const int holeMinimum = 200;
+        var filled = FillHoles(mask, w, h, contentThreshold);
+        var holePx = 0;
+        for (var i = 0; i < w * h; i++)
+            if (filled[i] && mask[i] <= visibleThreshold) holePx++;
+        if (holePx < holeMinimum) return 0;
+
+        // Paint only outside the contour, keeping a 2 px ring of
+        // original pixels so thin edge parts the first pass caught
+        // faintly are not painted over.
+        var keepOriginal = filled;
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var grown = (bool[])keepOriginal.Clone();
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var idx = y * w + x;
+                if (keepOriginal[idx]) continue;
+                if ((x > 0 && keepOriginal[idx - 1]) || (x < w - 1 && keepOriginal[idx + 1]) ||
+                    (y > 0 && keepOriginal[idx - w]) || (y < h - 1 && keepOriginal[idx + w]))
+                    grown[idx] = true;
+            }
+            keepOriginal = grown;
+        }
+        var painted = (byte[])flatRgb.Clone();
+        for (var i = 0; i < w * h; i++)
+        {
+            if (keepOriginal[i]) continue;
+            painted[i * 3] = 255;
+            painted[i * 3 + 1] = 0;
+            painted[i * 3 + 2] = 255;
+        }
+        var mask2 = BgRemover.PredictMask(def, modelPath, painted, w, h);
+        for (var i = 0; i < w * h; i++)
+            if (filled[i]) mask[i] = mask2[i];
+        return holePx;
+    }
+
+    /// <summary>Content pixels (mask above the threshold) plus every
+    /// region they enclose: flood the exterior in from the border
+    /// over non-content, and whatever the flood cannot reach is
+    /// interior.</summary>
+    private static bool[] FillHoles(byte[] mask, int w, int h, int contentThreshold)
+    {
+        var reached = new bool[w * h];
+        var stack = new Stack<int>();
+        void Push(int idx)
+        {
+            if (!reached[idx] && mask[idx] <= contentThreshold)
+            {
+                reached[idx] = true;
+                stack.Push(idx);
+            }
+        }
+        for (var x = 0; x < w; x++) { Push(x); Push((h - 1) * w + x); }
+        for (var y = 0; y < h; y++) { Push(y * w); Push(y * w + w - 1); }
+        while (stack.Count > 0)
+        {
+            var idx = stack.Pop();
+            var x = idx % w;
+            var y = idx / w;
+            if (x > 0) Push(idx - 1);
+            if (x < w - 1) Push(idx + 1);
+            if (y > 0) Push(idx - w);
+            if (y < h - 1) Push(idx + w);
+        }
+        var filled = new bool[w * h];
+        for (var i = 0; i < w * h; i++)
+            filled[i] = !reached[i];
+        return filled;
     }
 
     /// <summary>

@@ -136,6 +136,7 @@ public partial class MainWindow : Window
         DefringeCheck.IsChecked = _settings.Defringe;
         LargestCheck.IsChecked = _settings.LargestSubjectOnly;
         NearestCheck.IsChecked = _settings.NearestSubjectOnly;
+        TwoPassCheck.IsChecked = _settings.TwoPass;
         DepthBandSlider.Value = Math.Clamp(_settings.DepthBand, 0, 0.30);
         UpdateDepthBandUi();
         FlipCheck.IsChecked = _settings.FlipHorizontal;
@@ -167,6 +168,7 @@ public partial class MainWindow : Window
         _settings.Defringe = DefringeCheck.IsChecked == true;
         _settings.LargestSubjectOnly = LargestCheck.IsChecked == true;
         _settings.NearestSubjectOnly = NearestCheck.IsChecked == true;
+        _settings.TwoPass = TwoPassCheck.IsChecked == true;
         _settings.DepthBand = DepthBandSlider.Value;
         _settings.FlipHorizontal = FlipCheck.IsChecked == true;
         _settings.PaddingTop = ParsePadding(PaddingTopBox);
@@ -739,6 +741,7 @@ public partial class MainWindow : Window
             AspectH = AspectPart(1),
             FlipHorizontal = FlipCheck.IsChecked == true,
             NearestSubjectOnly = NearestCheck.IsChecked == true,
+            TwoPass = TwoPassCheck.IsChecked == true,
             DepthBand = (float)DepthBandSlider.Value,
             SizePriority = SizePriorityCheck.IsChecked == true,
         };
@@ -802,8 +805,11 @@ public partial class MainWindow : Window
                         () => ImageFinisher.ProcessFile(item.FullPath, outPath, def, modelPath, format, options, depthModelPath), ct);
                     item.OutputPath = outPath;
                     if (ReferenceEquals(SelectedItem, item)) RefreshPreview();
-                    item.Status = $"完了 → {Path.GetFileName(outPath)}（{result.W}x{result.H}, {result.Bytes / 1024} KB）";
-                    Log($"{item.FileName}: 完了 {result.W}x{result.H}");
+                    var twoPassNote = result.TwoPassHoles > 0
+                        ? $"、二段判定で内部の穴 {result.TwoPassHoles} px を補修"
+                        : "";
+                    item.Status = $"完了 → {Path.GetFileName(outPath)}（{result.W}x{result.H}, {result.Bytes / 1024} KB{twoPassNote}）";
+                    Log($"{item.FileName}: 完了 {result.W}x{result.H}{twoPassNote}");
                     ok++;
                 }
                 catch (OperationCanceledException) { throw; }

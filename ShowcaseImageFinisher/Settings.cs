@@ -28,6 +28,9 @@ public sealed class AppSettings
     // Depth-cut allowance below the core threshold (0 to 0.30);
     // smaller cuts harder. Used by the "nearest subject only" cut.
     public double DepthBand { get; set; } = 0.14;
+    // Second removal pass repairing interior transparent holes;
+    // only runs on images that actually have such holes.
+    public bool TwoPass { get; set; }
     // Lossy ("size priority") output is the default; uncheck the box in
     // the UI for lossless. Settings files saved by older versions carry
     // their own value, which keeps winning over this default.

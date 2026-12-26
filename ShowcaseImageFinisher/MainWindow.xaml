@@ -173,6 +173,7 @@
                     <TextBlock x:Name="DepthBandLabel" Text="深度の許容幅:" VerticalAlignment="Center" Margin="10,0,0,0"/>
                     <Slider x:Name="DepthBandSlider" Minimum="0" Maximum="0.30" TickFrequency="0.01" IsSnapToTickEnabled="True" Width="110" VerticalAlignment="Center" Margin="6,0,0,0" ValueChanged="DepthBandSlider_ValueChanged" ToolTip="手前の被写体だけ残す の効き具合。小さいほど奥の印刷を強く切りますが、被写体の遠い部分まで削る危険があります。大きいほど残し気味になります"/>
                     <TextBlock x:Name="DepthBandValue" Text="0.14" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                    <CheckBox x:Name="TwoPassCheck" Content="内部の透けを直す（二段判定）" VerticalAlignment="Center" Margin="14,0,0,0" ToolTip="窓やナンバープレートなど、被写体の内部が背景と誤判定されて透ける場合に、外側を関係ない色で塗って判定し直します。内部に透明な穴がある画像だけ二段目が動き、その分処理時間が増えます。穴の無い画像は今までどおりです"/>
                     <CheckBox x:Name="FlipCheck" Content="左右反転" VerticalAlignment="Center" Margin="14,0,0,0"/>
                     <TextBlock Text="余白(px) 上:" VerticalAlignment="Center" Margin="14,0,0,0"/>
                     <TextBox x:Name="PaddingTopBox" Text="0" Width="40" Margin="6,2" VerticalContentAlignment="Center"/>
