@@ -74,8 +74,8 @@ public sealed record FinishOptions
     /// mask, so the outer outline and fringe stay from the first pass.
     /// Images without such holes cost one hole check and nothing else.
     /// Applied after the depth cut, so painted-over backdrop print
-    /// cannot come back.</summary>
-    public bool TwoPass { get; init; }
+    /// cannot come back. On by default.</summary>
+    public bool TwoPass { get; init; } = true;
 
     /// <summary>Size-first (lossy) encoding instead of lossless:
     /// PNG is quantized to a 256-color palette,

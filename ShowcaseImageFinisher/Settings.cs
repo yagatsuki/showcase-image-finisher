@@ -29,8 +29,11 @@ public sealed class AppSettings
     // smaller cuts harder. Used by the "nearest subject only" cut.
     public double DepthBand { get; set; } = 0.14;
     // Second removal pass repairing interior transparent holes;
-    // only runs on images that actually have such holes.
-    public bool TwoPass { get; set; }
+    // only runs on images that actually have such holes. On by
+    // default; settings files saved before this option existed have
+    // no value and pick the default up, while a saved false (the box
+    // was unchecked once) keeps winning.
+    public bool TwoPass { get; set; } = true;
     // Lossy ("size priority") output is the default; uncheck the box in
     // the UI for lossless. Settings files saved by older versions carry
     // their own value, which keeps winning over this default.
