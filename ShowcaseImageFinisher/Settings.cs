@@ -34,9 +34,6 @@ public sealed class AppSettings
     // no value and pick the default up, while a saved false (the box
     // was unchecked once) keeps winning.
     public bool TwoPass { get; set; } = true;
-    // Alpha guard tightening large semi-transparent interior
-    // regions to opaque. On by default, same settings rule as above.
-    public bool AlphaGuard { get; set; } = true;
     // Lossy ("size priority") output is the default; uncheck the box in
     // the UI for lossless. Settings files saved by older versions carry
     // their own value, which keeps winning over this default.

@@ -77,21 +77,6 @@ public sealed record FinishOptions
     /// cannot come back. On by default.</summary>
     public bool TwoPass { get; init; } = true;
 
-    /// <summary>Tighten large semi-transparent interior regions to
-    /// opaque. A white body or plate can come out half-transparent
-    /// (alpha around 200) without any fully transparent hole, so the
-    /// two-pass repair never triggers; this guard measures the
-    /// largest semi-transparent component (alpha 9..230) at least
-    /// 3 px inside the filled outer contour and, at 1,100 px or
-    /// more, sets that component's alpha to 255 over the original
-    /// pixels. Truly transparent interior (between spokes, under a
-    /// wing) and small semi-transparent parts (glass, edges) are
-    /// left alone. On by default. Does not run for u2netp: its
-    /// masks are soft enough that normal images carry large
-    /// semi-transparent interior regions (measured up to ~2,900 px,
-    /// overlapping the defect range), so no threshold separates
-    /// defects from normal softness there.</summary>
-    public bool AlphaGuard { get; init; } = true;
 
     /// <summary>Size-first (lossy) encoding instead of lossless:
     /// PNG is quantized to a 256-color palette,
@@ -467,11 +452,10 @@ public static class ImageFinisher
         return ms.ToArray();
     }
 
-    /// <summary>Full pipeline for one file. Returns output size info,
-    /// the interior-hole pixel count the two-pass repair fixed and
-    /// the semi-transparent pixel count the alpha guard tightened
-    /// (0 when each did not run).</summary>
-    public static (int W, int H, long Bytes, int TwoPassHoles, int AlphaGuardPx) ProcessFile(
+    /// <summary>Full pipeline for one file. Returns output size info
+    /// and the interior-hole pixel count the two-pass repair fixed
+    /// (0 when it did not run).</summary>
+    public static (int W, int H, long Bytes, int TwoPassHoles) ProcessFile(
         string inputPath, string outputPath, ModelDef def, string modelPath,
         OutputFormat format, FinishOptions? options = null,
         string? depthModelPath = null)
@@ -486,15 +470,12 @@ public static class ImageFinisher
             CutMaskByDepth(mask, depth, w, h, options.DepthBand);
         }
         var twoPassHoles = 0;
-        if (options?.TwoPass != false)
+        if (options?.TwoPass == true)
             twoPassHoles = RepairInteriorHoles(def, modelPath, flat, mask, w, h);
-        var alphaGuardPx = 0;
-        if (options?.AlphaGuard != false && def.Id != "u2netp")
-            alphaGuardPx = TightenSemiTransparentInterior(mask, w, h);
         var (cut, cw, ch) = ComposeAndTrim(rgba, w, h, mask, 8, options);
         var encoded = Encode(cut, cw, ch, format, options);
         File.WriteAllBytes(outputPath, encoded);
-        return (cw, ch, encoded.LongLength, twoPassHoles, alphaGuardPx);
+        return (cw, ch, encoded.LongLength, twoPassHoles);
     }
 
     /// <summary>
@@ -592,90 +573,6 @@ public static class ImageFinisher
         return filled;
     }
 
-    /// <summary>
-    /// Alpha guard, in place: tighten large semi-transparent
-    /// interior regions to opaque. The two-pass repair only fires
-    /// on fully transparent holes, but a white body or plate can
-    /// come out half-transparent (alpha around 200) with no hole at
-    /// all. Semi-transparent pixels (alpha 9..230) at least 3 px
-    /// inside the filled outer contour are labeled; any component
-    /// of 1,100 px or more is a defect and its alpha becomes 255,
-    /// keeping the original pixels. Truly transparent interior
-    /// (between spokes, under a wing) and small semi-transparent
-    /// parts (glass, edges) stay as they are, and the outline and
-    /// fringe never move. Returns the tightened pixel count.
-    /// Verified against the script version's measurements: the
-    /// four defect cutouts of the video prototype all fired, 28
-    /// normal cutouts none.
-    /// </summary>
-    private static int TightenSemiTransparentInterior(byte[] mask, int w, int h)
-    {
-        const int contentThreshold = 128;
-        const int componentMinimum = 1100;
-        var interior = FillHoles(mask, w, h, contentThreshold);
-        for (var pass = 0; pass < 3; pass++)
-        {
-            var eroded = new bool[w * h];
-            for (var y = 0; y < h; y++)
-            for (var x = 0; x < w; x++)
-            {
-                var idx = y * w + x;
-                eroded[idx] = interior[idx]
-                    && x > 0 && interior[idx - 1]
-                    && x < w - 1 && interior[idx + 1]
-                    && y > 0 && interior[idx - w]
-                    && y < h - 1 && interior[idx + w];
-            }
-            interior = eroded;
-        }
-        bool IsSemi(int idx) => interior[idx] && mask[idx] >= 9 && mask[idx] <= 230;
-
-        // Label the semi-transparent region (union-find, same scheme
-        // as CutMaskByDepth) and measure each component.
-        var labels = new int[w * h];
-        var parent = new List<int> { 0 };
-        int Find(int v)
-        {
-            while (parent[v] != v) { parent[v] = parent[parent[v]]; v = parent[v]; }
-            return v;
-        }
-        for (var y = 0; y < h; y++)
-        for (var x = 0; x < w; x++)
-        {
-            var idx = y * w + x;
-            if (!IsSemi(idx)) continue;
-            var left = x > 0 ? labels[idx - 1] : 0;
-            var top = y > 0 ? labels[idx - w] : 0;
-            if (left == 0 && top == 0)
-            {
-                labels[idx] = parent.Count;
-                parent.Add(parent.Count);
-            }
-            else if (left != 0 && top != 0)
-            {
-                var rl = Find(left); var rt = Find(top);
-                if (rl != rt) parent[Math.Max(rl, rt)] = Math.Min(rl, rt);
-                labels[idx] = Math.Min(rl, rt);
-            }
-            else labels[idx] = left != 0 ? left : top;
-        }
-        var sizes = new Dictionary<int, int>();
-        for (var i = 0; i < w * h; i++)
-        {
-            if (labels[i] == 0) continue;
-            var root = Find(labels[i]);
-            sizes[root] = sizes.GetValueOrDefault(root) + 1;
-        }
-        var tightened = 0;
-        for (var i = 0; i < w * h; i++)
-        {
-            if (labels[i] == 0) continue;
-            if (sizes[Find(labels[i])] < componentMinimum) continue;
-            mask[i] = 255;
-            tightened++;
-        }
-        return tightened;
-    }
 
     /// <summary>
     /// Cuts the far side out of a background-removal mask, in place.
