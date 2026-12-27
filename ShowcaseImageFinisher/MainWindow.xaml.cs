@@ -137,6 +137,7 @@ public partial class MainWindow : Window
         LargestCheck.IsChecked = _settings.LargestSubjectOnly;
         NearestCheck.IsChecked = _settings.NearestSubjectOnly;
         TwoPassCheck.IsChecked = _settings.TwoPass;
+        AlphaGuardCheck.IsChecked = _settings.AlphaGuard;
         DepthBandSlider.Value = Math.Clamp(_settings.DepthBand, 0, 0.30);
         UpdateDepthBandUi();
         FlipCheck.IsChecked = _settings.FlipHorizontal;
@@ -169,6 +170,7 @@ public partial class MainWindow : Window
         _settings.LargestSubjectOnly = LargestCheck.IsChecked == true;
         _settings.NearestSubjectOnly = NearestCheck.IsChecked == true;
         _settings.TwoPass = TwoPassCheck.IsChecked == true;
+        _settings.AlphaGuard = AlphaGuardCheck.IsChecked == true;
         _settings.DepthBand = DepthBandSlider.Value;
         _settings.FlipHorizontal = FlipCheck.IsChecked == true;
         _settings.PaddingTop = ParsePadding(PaddingTopBox);
@@ -742,6 +744,7 @@ public partial class MainWindow : Window
             FlipHorizontal = FlipCheck.IsChecked == true,
             NearestSubjectOnly = NearestCheck.IsChecked == true,
             TwoPass = TwoPassCheck.IsChecked == true,
+            AlphaGuard = AlphaGuardCheck.IsChecked == true,
             DepthBand = (float)DepthBandSlider.Value,
             SizePriority = SizePriorityCheck.IsChecked == true,
         };
@@ -808,6 +811,8 @@ public partial class MainWindow : Window
                     var twoPassNote = result.TwoPassHoles > 0
                         ? $"、二段判定で内部の穴 {result.TwoPassHoles} px を補修"
                         : "";
+                    if (result.AlphaGuardPx > 0)
+                        twoPassNote += $"、アルファガードで半透明 {result.AlphaGuardPx} px を締め";
                     item.Status = $"完了 → {Path.GetFileName(outPath)}（{result.W}x{result.H}, {result.Bytes / 1024} KB{twoPassNote}）";
                     Log($"{item.FileName}: 完了 {result.W}x{result.H}{twoPassNote}");
                     ok++;
